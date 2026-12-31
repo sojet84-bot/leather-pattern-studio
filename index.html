@@ -445,15 +445,30 @@
           <div id="group-a5-dims" class="space-y-2.5" style="display:none;">
             <div class="space-y-1">
               <span class="text-xs text-[var(--muted-foreground)]">打印分页 (每张均为 1:1 A4)</span>
-              <div class="grid grid-cols-3 gap-1.5">
+              <div class="grid grid-cols-4 gap-1.5">
                 <button data-a5sheet="1" type="button" class="a5-sheet-btn py-1.5 px-1 text-xs rounded-md border font-medium transition cursor-pointer">
-                  P1 封面边框
+                  P1 边框·前
                 </button>
                 <button data-a5sheet="2" type="button" class="a5-sheet-btn py-1.5 px-1 text-xs rounded-md border font-medium transition cursor-pointer">
-                  P2 内袋卡位
+                  P2 边框·后
                 </button>
                 <button data-a5sheet="3" type="button" class="a5-sheet-btn py-1.5 px-1 text-xs rounded-md border font-medium transition cursor-pointer">
-                  P3 隔页搭扣
+                  P3 内衬半片
+                </button>
+                <button data-a5sheet="4" type="button" class="a5-sheet-btn py-1.5 px-1 text-xs rounded-md border font-medium transition cursor-pointer">
+                  P4 侧插袋
+                </button>
+                <button data-a5sheet="5" type="button" class="a5-sheet-btn py-1.5 px-1 text-xs rounded-md border font-medium transition cursor-pointer">
+                  P5 卡位斜袋
+                </button>
+                <button data-a5sheet="6" type="button" class="a5-sheet-btn py-1.5 px-1 text-xs rounded-md border font-medium transition cursor-pointer">
+                  P6 内层面板
+                </button>
+                <button data-a5sheet="7" type="button" class="a5-sheet-btn py-1.5 px-1 text-xs rounded-md border font-medium transition cursor-pointer">
+                  P7 隔页搭扣
+                </button>
+                <button data-a5sheet="8" type="button" class="a5-sheet-btn py-1.5 px-1 text-xs rounded-md border font-medium transition cursor-pointer">
+                  P8 脊部补强
                 </button>
               </div>
             </div>
@@ -477,12 +492,12 @@
               </label>
               <label class="block space-y-1">
                 <span class="text-xs text-[var(--muted-foreground)]">边框宽度</span>
-                <input id="a5FrameW" type="number" step="1" min="10" max="24" value="15"
+                <input id="a5FrameW" type="number" step="0.5" min="10" max="24" value="17.5"
                   class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
               </label>
             </div>
             <div class="text-xs text-[var(--muted-foreground)]">
-              已含：拼接连接线、插扣位、双穿槽、八角补强片、4联弧口卡位、活页隔页、尖头搭扣带与笔插
+              按 2025-02-11 版 13 页 PDF 实寸数字化：8 张 A4 分页，含边框层、内衬、内层面板、侧插袋、4联卡位、隔页、搭扣带与脊部补强
             </div>
           </div>
 
@@ -923,7 +938,7 @@
       a5CoverW: 180,
       a5CoverH: 240,
       a5SpineW: 36,
-      a5FrameW: 15,
+      a5FrameW: 17.5,
       // Handbags (parametric defaults, adjustable)
       toteW: 360, toteH: 380, toteD: 120, toteHandleLen: 600, toteHandleW: 25, totePocket: 'yes',
       bucketDia: 200, bucketH: 280, bucketChannelH: 42, bucketStrapLen: 1000, bucketStrapW: 20,
@@ -2346,236 +2361,203 @@
           foldExtra: 0,
         };
       } else if (state.design === 'a5binder') {
-        // Digitized from user's 13-page A5 6-Ring Leather Binder PDF (3 printable A4 sheets)
-        const cw = state.a5CoverW; // single side cover width (default 180mm)
-        const ch = state.a5CoverH; // cover height (default 240mm)
-        const sw = state.a5SpineW; // spine width (default 36mm)
-        const fw = state.a5FrameW; // raised border frame width (default 15mm)
-        const sh = state.a5Sheet;  // 1, 2, or 3
+        // Digitized 1:1 from Jetso's 13-page A5 PDF (A5___20250211_2, 50mm calibration verified).
+        // Defaults are the PDF's exact sizes; cover W/H scale every piece proportionally.
+        const cw = state.a5CoverW; // frame half width, PDF 179.8mm
+        const ch = state.a5CoverH; // cover height, PDF 239.7mm
+        const sw = state.a5SpineW; // spine width, PDF centre panel 12mm = sw/3
+        const fw = state.a5FrameW; // frame border width, PDF 17.5mm
+        const sh = Math.min(8, Math.max(1, state.a5Sheet));
         const mA5 = Math.max(3.0, m);
-
-        if (sh === 1) {
-          // Sheet 1: Left Outer Half (splice at spine 连接线) + Front/Back Raised Frame preview
-          const halfW = Math.min(198, cw + sw / 2);
-          const x0 = Math.max(6, (210 - halfW) / 2);
-          const y0 = 24;
-          const outerStitch = uStitchHoles(x0, y0, halfW, ch, mA5, pitch);
-          totalHoles += outerStitch.pts.length;
-          totalSeamLen += outerStitch.len;
-          pitchSamples.push(outerStitch.avgPitch);
-
-          // Inner frame cutout guide (dashed inside the cover so user can see both cover & frame)
-          const fx = x0 + fw;
-          const fy = y0 + fw;
-          const innerFW = cw - fw * 2;
-          const innerFH = ch - fw * 2;
-
-          // Chamfered outer border frame shape inspired by PDF p.5 / p.7
-          const framePath = roundedRectPath(fx, fy, Math.max(60, innerFW), Math.max(100, innerFH), 6);
-
-          parts.push({
-            id: 'A',
-            name: '外皮半片 (左右×2拼接)',
-            qty: 2,
-            x: x0,
-            y: y0,
-            w: halfW,
-            h: ch,
-            thickness: `${r1(T)} mm`,
-            note: `在右侧「连接线」处左右拼接成总宽 ${cw * 2 + sw}×${ch}mm；虚框为边框层(${fw}mm)与插扣/穿槽位`,
-            path: roundedRectPath(x0, y0, halfW, ch, Math.min(10, R + 4)),
-            trimPath: framePath,
-            stitch: outerStitch,
-            foldLines: [
-              { x1: x0 + halfW - sw / 2, y1: y0, x2: x0 + halfW - sw / 2, y2: y0 + ch, label: '脊折' },
-              { x1: x0 + halfW, y1: y0, x2: x0 + halfW, y2: y0 + ch, label: '连接线' }
-            ],
-            hardware: [
-              { type: 'slot', cx: x0 + cw - 28, cy: y0 + ch / 2 - 14, w: 20, h: 3.2, label: '上槽' },
-              { type: 'slot', cx: x0 + cw - 28, cy: y0 + ch / 2 + 14, w: 20, h: 3.2, label: '下槽' }
-            ]
-          });
-        } else if (sh === 2) {
-          // Sheet 2: Side Slip Pocket (105x240) + Angled Slip Pocket (95x150) -> wait, fit cleanly on A4!
-          // Left side: 105 x 240mm side slip pocket (PDF p.10)
-          const spW = Math.min(105, cw * 0.58);
-          const spH = ch;
-          const xSp = 10;
-          const ySp = 24;
-          const spStitch = uStitchHoles(xSp, ySp, spW, spH, mA5, pitch);
-          totalHoles += spStitch.pts.length;
-          totalSeamLen += spStitch.len;
-          pitchSamples.push(spStitch.avgPitch);
-
-          parts.push({
-            id: 'B',
-            name: '侧插袋大底 (左右两份)',
-            qty: 2,
-            x: xSp,
-            y: ySp,
-            w: spW,
-            h: spH,
-            thickness: `${r1(Math.max(0.8, T * 0.75))} mm`,
-            note: '原 PDF 第10页实寸 105×240mm；左右各 1 片',
-            path: roundedRectPath(xSp, ySp, spW, spH, 2),
-            stitch: spStitch,
-          });
-
-          // Right side top: 4-slot curved card pocket strip (PDF p.9)
-          const cpW = 76;
-          const cpH = 148;
-          const xCp = 124;
-          const yCp = 24;
-          const slotH = cpH / 4;
-          const cpPath = [
-            `M ${xCp} ${yCp}`,
-            `L ${xCp + cpW} ${yCp}`,
-            `Q ${xCp + cpW - 10} ${yCp + slotH / 2} ${xCp + cpW} ${yCp + slotH}`,
-            `Q ${xCp + cpW - 10} ${yCp + slotH * 1.5} ${xCp + cpW} ${yCp + slotH * 2}`,
-            `Q ${xCp + cpW - 10} ${yCp + slotH * 2.5} ${xCp + cpW} ${yCp + slotH * 3}`,
-            `Q ${xCp + cpW - 10} ${yCp + slotH * 3.5} ${xCp + cpW} ${yCp + cpH}`,
-            `L ${xCp} ${yCp + cpH}`,
-            `Z`
+        const kx = cw / 180, ky = ch / 240;
+        const X = (v) => v * kx, Y = (v) => v * ky;
+        const y0 = 24;
+        const addPart = (id, name, qty, x, y, w, h, path, opts = {}) => {
+          const part = { id, name, qty, x, y, w, h, path,
+            thickness: opts.thickness || `${r1(T)} mm`, note: opts.note || '' };
+          if (opts.trimPath) part.trimPath = opts.trimPath;
+          if (opts.foldLines) part.foldLines = opts.foldLines;
+          if (opts.hardware) part.hardware = opts.hardware;
+          if (opts.stitch !== false) {
+            part.stitch = rectStitchHoles(x, y, w, h, mA5, pitch);
+            totalHoles += part.stitch.pts.length;
+            totalSeamLen += part.stitch.len;
+            pitchSamples.push(part.stitch.avgPitch);
+          }
+          parts.push(part);
+          return part;
+        };
+        // Cover frame half (PDF p.5/p.7): rounded outer edge, pointed chamfers at spine side.
+        const framePath = (x, y, mirror) => {
+          const w = X(179.8), h = Y(239.7), r = X(12.5), px = X(21.5), py = Y(27.5);
+          const s = mirror ? -1 : 1, x0 = mirror ? x + w : x;
+          return [
+            `M ${r2(x0 + s * r)} ${r2(y)}`, `L ${r2(x0 + s * w)} ${r2(y)}`,
+            `L ${r2(x0 + s * (w - px))} ${r2(y + py)}`, `L ${r2(x0 + s * (w - px))} ${r2(y + h - py)}`,
+            `L ${r2(x0 + s * w)} ${r2(y + h)}`, `L ${r2(x0 + s * r)} ${r2(y + h)}`,
+            `A ${r2(r)} ${r2(r * ky / kx)} 0 0 ${mirror ? 1 : 0} ${r2(x0)} ${r2(y + h - r)}`,
+            `L ${r2(x0)} ${r2(y + r)}`,
+            `A ${r2(r)} ${r2(r * ky / kx)} 0 0 ${mirror ? 1 : 0} ${r2(x0 + s * r)} ${r2(y)}`, 'Z'
           ].join(' ');
-          parts.push({
-            id: 'C',
-            name: '4联弧口卡位条',
-            qty: 1,
-            x: xCp,
-            y: yCp,
-            w: cpW,
-            h: cpH,
-            thickness: `${r1(Math.max(0.6, T * 0.55))} mm`,
-            note: '原 PDF 第9页右侧：3道水平分隔折线',
-            path: cpPath,
-            foldLines: [
-              { x1: xCp, y1: yCp + slotH, x2: xCp + cpW, y2: yCp + slotH, label: '槽1' },
-              { x1: xCp, y1: yCp + slotH * 2, x2: xCp + cpW, y2: yCp + slotH * 2, label: '槽2' },
-              { x1: xCp, y1: yCp + slotH * 3, x2: xCp + cpW, y2: yCp + slotH * 3, label: '槽3' }
-            ]
-          });
-
-          // Right side bottom: Angled slip pocket (scaled nicely into remaining A4 space, default 76×88)
-          const apW = 76;
-          const apH = 86;
-          const xAp = 124;
-          const yAp = yCp + cpH + 14;
-          const apPath = [
-            `M ${xAp} ${yAp + 30}`,
-            `Q ${xAp + 4} ${yAp + 14} ${xAp + 26} ${yAp}`,
-            `L ${xAp + apW} ${yAp}`,
-            `L ${xAp + apW} ${yAp + apH}`,
-            `L ${xAp} ${yAp + apH}`,
-            `Z`
+        };
+        // Inner panel (PDF p.6/p.8): 141.8 x 204.7, rounded outer edge, chamfered spine edge.
+        const panelPath = (x, y, mirror, notch) => {
+          const w = X(141.8), h = Y(204.7), r = X(7.5), px = X(7), py = Y(10);
+          const s = mirror ? -1 : 1, x0 = mirror ? x + w : x;
+          const seg = [
+            `M ${r2(x0 + s * r)} ${r2(y)}`, `L ${r2(x0 + s * w)} ${r2(y)}`,
+            `L ${r2(x0 + s * (w - px))} ${r2(y + py)}`];
+          if (notch) {
+            const ny = y + Y(86.9), nh = Y(31), nd = X(26);
+            seg.push(`L ${r2(x0 + s * (w - px))} ${r2(ny)}`, `L ${r2(x0 + s * (w - nd))} ${r2(ny)}`,
+              `L ${r2(x0 + s * (w - nd))} ${r2(ny + nh)}`, `L ${r2(x0 + s * (w - px))} ${r2(ny + nh)}`);
+          }
+          seg.push(`L ${r2(x0 + s * (w - px))} ${r2(y + h - py)}`, `L ${r2(x0 + s * w)} ${r2(y + h)}`,
+            `L ${r2(x0 + s * r)} ${r2(y + h)}`,
+            `A ${r2(r)} ${r2(r * ky / kx)} 0 0 ${mirror ? 1 : 0} ${r2(x0)} ${r2(y + h - r)}`,
+            `L ${r2(x0)} ${r2(y + r)}`,
+            `A ${r2(r)} ${r2(r * ky / kx)} 0 0 ${mirror ? 1 : 0} ${r2(x0 + s * r)} ${r2(y)}`, 'Z');
+          return seg.join(' ');
+        };
+        // Angled slip pocket (PDF p.11): 94.9 x 149.8, diagonal mouth with rounded corners.
+        const angledPath = (x, y) => {
+          const w = X(94.9), h = Y(149.8);
+          return [
+            `M ${r2(x)} ${r2(y + Y(51.1))}`,
+            `Q ${r2(x)} ${r2(y + Y(32.5))} ${r2(x + X(8.4))} ${r2(y + Y(25.1))}`,
+            `L ${r2(x + X(37.9))} ${r2(y + Y(6.3))}`,
+            `Q ${r2(x + X(44))} ${r2(y)} ${r2(x + X(54.5))} ${r2(y)}`,
+            `L ${r2(x + w)} ${r2(y)}`, `L ${r2(x + w)} ${r2(y + h)}`, `L ${r2(x)} ${r2(y + h)}`, 'Z'
           ].join(' ');
-          parts.push({
-            id: 'D',
-            name: '斜切插袋 (参考比例)',
-            qty: 1,
-            x: xAp,
-            y: yAp,
-            w: apW,
-            h: apH,
-            thickness: `${r1(Math.max(0.7, T * 0.65))} mm`,
-            note: '原 PDF 第11页完整尺寸 95×150mm (可按需放大)',
-            path: apPath,
-          });
-        } else {
-          // Sheet 3: A5 Divider with Top Tab (PDF p.12) + Spine Octagon Patch (PDF p.9) + Clasp Strap & Keeper (PDF p.13)
-          const divW = 142;
-          const divH = 205;
-          const xD = 12;
-          const yD = 22;
-          const tabX1 = xD + divW - 44;
-          const tabX2 = xD + divW - 14;
+        };
+
+        if (sh === 1 || sh === 2) {
+          // Frame halves: p.5 front (buckle position) / p.7 back (double slots)
+          const w = X(179.8), h = Y(239.7), x = (210 - w) / 2;
+          const inner = panelPath(x + X(fw), y0 + Y(fw), sh === 2, false);
+          const opts = { trimPath: inner,
+            note: sh === 1 ? '原 PDF 第5页；虚框为内层面板位，方框为插扣安装位 32×28mm'
+                           : '原 PDF 第7页（镜像）；虚框为内层面板位，双穿槽 19.9×4mm、间距30mm' };
+          if (sh === 1) {
+            const bx = x + X(9), by = y0 + Y(105.9);
+            opts.foldLines = [
+              { x1: bx, y1: by, x2: bx + X(32), y2: by, label: '插扣安装位' },
+              { x1: bx, y1: by + Y(28), x2: bx + X(32), y2: by + Y(28), label: '' },
+              { x1: bx + X(32), y1: by, x2: bx + X(32), y2: by + Y(28), label: '' }];
+          } else {
+            opts.hardware = [102.9, 132.9].map((dy, i) => ({
+              type: 'slot', cx: x + w - X(32.95), cy: y0 + Y(dy), w: X(19.9), h: 4,
+              label: i === 0 ? '穿槽' : '' }));
+          }
+          addPart(sh === 1 ? 'A' : 'B', sh === 1 ? '封面边框层·前' : '封面边框层·后', 1, x, y0, w, h,
+            framePath(x, y0, sh === 2), opts);
+        } else if (sh === 3) {
+          // Inner lining half (PDF p.3/p.4): 195.8 x 239.7, rounded spine strip guide, connection line
+          const w = X(195.8), h = Y(239.7), x = (210 - w) / 2;
+          const stripX = x + X(155.8), stripY = y0 + Y(20), stripW = X(20), stripH = Y(199.8);
+          addPart('C', '内衬半片 (左右镜像)', 2, x, y0, w, h, roundedRectPath(x, y0, w, h, 1), {
+            trimPath: roundedRectPath(stripX, stripY, stripW, stripH, stripW / 2),
+            foldLines: [{ x1: x + w, y1: y0, x2: x + w, y2: y0 + h, label: '连接线' }],
+            hardware: [37.5, 202.2].map((dy) => ({ type: 'circle', cx: x + w, cy: y0 + Y(dy), r: 1.25, label: '' })),
+            note: '原 PDF 第3/4页；虚框为脊条位 20×199.8mm，右缘连接线两端 Ø2.5 定位孔' });
+        } else if (sh === 4) {
+          // Side pocket base (PDF p.10) + spine strip (PDF p.13 left)
+          const bw = X(104.9), bh = Y(239.7);
+          addPart('D', '侧插袋大底 (左右两份)', 2, 8, y0, bw, bh, roundedRectPath(8, y0, bw, bh, 1), {
+            trimPath: angledPath(8 + X(10), y0 + Y(89.9)),
+            note: '原 PDF 第10页；虚框为斜切插袋叠放位' });
+          const swd = X(20), shd = Y(199.8), sx = 8 + bw + 14;
+          addPart('E', '脊条 (圆头长条)', 1, sx, y0, swd, shd,
+            roundedRectPath(sx, y0, swd, shd, swd / 2),
+            { note: '原 PDF 第13页左侧；两端半圆头' });
+        } else if (sh === 5) {
+          // 4-slot card strip (PDF p.9 right) + angled pocket (PDF p.11)
+          const cw2 = X(89.9), ch2 = Y(239.7), x = 6;
+          const slotH = ch2 / 4;
+          const cardPath = [
+            `M ${r2(x)} ${r2(y0)}`, `L ${r2(x + cw2)} ${r2(y0)}`,
+            `L ${r2(x + cw2)} ${r2(y0 + Y(10))}`,
+            `Q ${r2(x + cw2 - X(10))} ${r2(y0 + slotH)} ${r2(x + cw2)} ${r2(y0 + Y(109.9))}`,
+            `L ${r2(x + cw2)} ${r2(y0 + Y(129.9))}`,
+            `Q ${r2(x + cw2 - X(10))} ${r2(y0 + slotH * 3)} ${r2(x + cw2)} ${r2(y0 + Y(229.7))}`,
+            `L ${r2(x + cw2)} ${r2(y0 + ch2)}`, `L ${r2(x)} ${r2(y0 + ch2)}`, 'Z'].join(' ');
+          addPart('F', '4联弧口卡位条', 1, x, y0, cw2, ch2, cardPath, {
+            foldLines: [1, 2, 3].map((i) => ({ x1: x, y1: y0 + slotH * i,
+              x2: x + cw2 - X(10), y2: y0 + slotH * i, label: '卡位' + i })),
+            note: '原 PDF 第9页右侧；每格高约60mm，弧口深10mm' });
+          const aw = X(94.9), ah = Y(149.8), ax = x + cw2 + 8;
+          addPart('G', '斜切插袋', 1, ax, y0, aw, ah, angledPath(ax, y0),
+            { note: '原 PDF 第11页实寸；斜口圆角过渡' });
+        } else if (sh === 6) {
+          // Inner panel with strap notch (PDF p.8; p.6 is the plain mirror) + keeper + curved piece
+          const pw = X(141.8), ph = Y(204.7), x = 8;
+          addPart('H', '内层面板 (左右镜像)', 2, x, y0, pw, ph, panelPath(x, y0, true, true), {
+            note: '原 PDF 第8页带搭扣缺口 26×31mm；第6页为无缺口镜像，各1片' });
+          const kw = X(18), kh = Y(69.9), kx2 = x + pw + 12;
+          addPart('I', '搭扣环', 1, kx2, y0, kw, kh, roundedRectPath(kx2, y0, kw, kh, 1),
+            { note: '原 PDF 第13页中部 18×69.9mm' });
+          const vw = X(69.9), vh = Y(40), vx = x, vy = y0 + ph + 8;
+          const curvePath = [
+            `M ${r2(vx)} ${r2(vy)}`, `L ${r2(vx + X(6))} ${r2(vy)}`,
+            `Q ${r2(vx + vw / 2)} ${r2(vy + Y(10))} ${r2(vx + vw - X(6))} ${r2(vy)}`,
+            `L ${r2(vx + vw)} ${r2(vy)}`, `L ${r2(vx + vw)} ${r2(vy + vh)}`,
+            `L ${r2(vx)} ${r2(vy + vh)}`, 'Z'].join(' ');
+          addPart('J', '弧口小片', 1, vx, vy, vw, vh, curvePath,
+            { note: '原 PDF 第13页右下；弧口深5mm、两端平段6mm' });
+        } else if (sh === 7) {
+          // Divider with index tab (PDF p.12, no holes in source) + clasp strap outer/inner (PDF p.13)
+          const dw = X(142.8), dh = Y(217.7), x = 6, r = X(7.5);
+          const tabX1 = x + X(93.9), tabX2 = x + X(135.4), bodyY = y0 + Y(8);
           const divPath = [
-            `M ${xD + 6} ${yD + 8}`,
-            `L ${tabX1} ${yD + 8}`,
-            `Q ${tabX1 + 2} ${yD} ${tabX1 + 6} ${yD}`,
-            `L ${tabX2 - 6} ${yD}`,
-            `Q ${tabX2 - 2} ${yD} ${tabX2} ${yD + 8}`,
-            `L ${xD + divW - 6} ${yD + 8}`,
-            `Q ${xD + divW} ${yD + 8} ${xD + divW} ${yD + 14}`,
-            `L ${xD + divW} ${yD + divH - 6}`,
-            `Q ${xD + divW} ${yD + divH} ${xD + divW - 6} ${yD + divH}`,
-            `L ${xD + 6} ${yD + divH}`,
-            `Q ${xD} ${yD + divH} ${xD} ${yD + divH - 6}`,
-            `L ${xD} ${yD + 14}`,
-            `Q ${xD} ${yD + 8} ${xD + 6} ${yD + 8}`,
-            `Z`
-          ].join(' ');
-          parts.push({
-            id: 'E',
-            name: 'A5 活页分隔页 (带索引耳)',
-            qty: 1,
-            x: xD,
-            y: yD,
-            w: divW,
-            h: divH,
-            thickness: `${r1(Math.max(1.0, T * 0.85))} mm`,
-            note: '原 PDF 第12页实寸 142×205mm；左侧打标准A5六孔',
-            path: divPath,
-            hardware: [
-              { type: 'circle', cx: xD + 7, cy: yD + 26, r: 2.5, label: '6孔' },
-              { type: 'circle', cx: xD + 7, cy: yD + 45, r: 2.5, label: '' },
-              { type: 'circle', cx: xD + 7, cy: yD + 64, r: 2.5, label: '' },
-              { type: 'circle', cx: xD + 7, cy: yD + 141, r: 2.5, label: '' },
-              { type: 'circle', cx: xD + 7, cy: yD + 160, r: 2.5, label: '' },
-              { type: 'circle', cx: xD + 7, cy: yD + 179, r: 2.5, label: '' }
-            ]
-          });
-
-          // Right side: Pointed clasp strap (PDF p.13)
-          const stW = 24;
-          const stH = 118;
-          const xSt = 170;
-          const ySt = 26;
+            `M ${r2(x + r)} ${r2(bodyY)}`, `L ${r2(tabX1)} ${r2(bodyY)}`,
+            `L ${r2(tabX1 + X(3))} ${r2(y0 + Y(1.6))}`,
+            `Q ${r2(tabX1 + X(4))} ${r2(y0)} ${r2(tabX1 + X(6.5))} ${r2(y0)}`,
+            `L ${r2(tabX2 - X(6.5))} ${r2(y0)}`,
+            `Q ${r2(tabX2 - X(4))} ${r2(y0)} ${r2(tabX2)} ${r2(y0 + Y(8))}`,
+            `L ${r2(x + dw - r)} ${r2(bodyY)}`,
+            `A ${r2(r)} ${r2(r * ky / kx)} 0 0 1 ${r2(x + dw)} ${r2(bodyY + r)}`,
+            `L ${r2(x + dw)} ${r2(y0 + dh - r)}`,
+            `A ${r2(r)} ${r2(r * ky / kx)} 0 0 1 ${r2(x + dw - r)} ${r2(y0 + dh)}`,
+            `L ${r2(x + r)} ${r2(y0 + dh)}`,
+            `A ${r2(r)} ${r2(r * ky / kx)} 0 0 1 ${r2(x)} ${r2(y0 + dh - r)}`,
+            `L ${r2(x)} ${r2(bodyY + r)}`,
+            `A ${r2(r)} ${r2(r * ky / kx)} 0 0 1 ${r2(x + r)} ${r2(bodyY)}`, 'Z'].join(' ');
+          addPart('K', 'A5 活页分隔页 (带索引耳)', 1, x, y0, dw, dh, divPath, {
+            stitch: false,
+            note: '原 PDF 第12页实寸；原图无孔位，按活页环自行打六孔' });
+          const stW = X(28), stH = Y(179.8), sx = x + dw + 8;
           const strapPath = [
-            `M ${xSt} ${ySt + 22}`,
-            `L ${xSt + stW / 2} ${ySt}`,
-            `L ${xSt + stW} ${ySt + 22}`,
-            `L ${xSt + stW} ${ySt + stH}`,
-            `L ${xSt} ${ySt + stH}`,
-            `Z`
-          ].join(' ');
-          const sL = sampleLine(xSt + 3, ySt + 22, xSt + 3, ySt + stH - 3, 3.85, true);
-          const sR = sampleLine(xSt + stW - 3, ySt + 22, xSt + stW - 3, ySt + stH - 3, 3.85, true);
-          const strapPts = [...sL.pts, ...sR.pts];
-          totalHoles += strapPts.length;
-          totalSeamLen += sL.len + sR.len;
-          pitchSamples.push(3.85);
-
-          parts.push({
-            id: 'F',
-            name: '尖头搭扣带',
-            qty: 2,
-            x: xSt,
-            y: ySt,
-            w: stW,
-            h: stH,
-            thickness: `${r1(T)} mm`,
-            note: '原 PDF 第13页：外皮+内衬对贴缝合',
-            path: strapPath,
-            stitch: { pts: strapPts, d: `M ${xSt + 3} ${ySt + 22} L ${xSt + 3} ${ySt + stH - 3} M ${xSt + stW - 3} ${ySt + 22} L ${xSt + stW - 3} ${ySt + stH - 3}`, len: sL.len + sR.len, avgPitch: 3.85 }
-          });
-
-          // Right bottom: Pen Loop & Keeper Loop
-          const kW = 20;
-          const kH = 58;
-          const xK = 172;
-          const yK = ySt + stH + 18;
-          parts.push({
-            id: 'G',
-            name: '搭扣环 / 笔插环',
-            qty: 2,
-            x: xK,
-            y: yK,
-            w: kW,
-            h: kH,
-            thickness: `${r1(Math.max(0.9, T * 0.75))} mm`,
-            note: '原 PDF 第13页：按实际笔径/搭扣厚微调长度',
-            path: roundedRectPath(xK, yK, kW, kH, 1.5),
-          });
+            `M ${r2(sx)} ${r2(y0 + Y(30))}`, `L ${r2(sx + X(11))} ${r2(y0)}`,
+            `L ${r2(sx + X(17))} ${r2(y0)}`, `L ${r2(sx + stW)} ${r2(y0 + Y(30))}`,
+            `L ${r2(sx + stW)} ${r2(y0 + stH)}`, `L ${r2(sx)} ${r2(y0 + stH)}`, 'Z'].join(' ');
+          addPart('L', '尖头搭扣带·外片', 1, sx, y0, stW, stH, strapPath,
+            { note: '原 PDF 第13页；尖头平顶宽6mm' });
+          const iw = X(16), ih = Y(151.6), ix = sx + stW + 6;
+          const innerStrap = [
+            `M ${r2(ix)} ${r2(y0 + Y(21.8))}`, `L ${r2(ix + iw / 2)} ${r2(y0)}`,
+            `L ${r2(ix + iw)} ${r2(y0 + Y(21.8))}`, `L ${r2(ix + iw)} ${r2(y0 + ih)}`,
+            `L ${r2(ix)} ${r2(y0 + ih)}`, 'Z'].join(' ');
+          addPart('M', '尖头搭扣带·内片', 1, ix, y0, iw, ih, innerStrap,
+            { note: '原 PDF 第13页；与外片对贴缝合' });
+        } else {
+          // Spine reinforcement octagon (PDF p.9 left), centre panel = spine width / 3
+          const pw = X(91.9), ph = Y(239.7), x = 8;
+          const cx1 = x + pw / 2 - X(sw / 6), cx2 = x + pw / 2 + X(sw / 6);
+          const oct = (inset) => {
+            const ox = x + X(inset), ow = pw - X(inset * 2), oy = y0 + Y(inset), oh = ph - Y(inset * 2);
+            const fx = X(20 - inset * 0.9), fy = Y(28 - inset * 0.7);
+            return [
+              `M ${r2(ox + fx)} ${r2(oy)}`, `L ${r2(ox + ow - fx)} ${r2(oy)}`,
+              `L ${r2(ox + ow)} ${r2(oy + fy)}`, `L ${r2(ox + ow)} ${r2(oy + oh - fy)}`,
+              `L ${r2(ox + ow - fx)} ${r2(oy + oh)}`, `L ${r2(ox + fx)} ${r2(oy + oh)}`,
+              `L ${r2(ox)} ${r2(oy + oh - fy)}`, `L ${r2(ox)} ${r2(oy + fy)}`, 'Z'].join(' ');
+          };
+          addPart('N', '脊部八角补强片', 1, x, y0, pw, ph, oct(0), {
+            trimPath: oct(6),
+            foldLines: [
+              { x1: cx1, y1: y0, x2: cx1, y2: y0 + ph, label: '脊' },
+              { x1: cx2, y1: y0, x2: cx2, y2: y0 + ph, label: '' }],
+            note: '原 PDF 第9页左侧；虚框为内层轮廓（内缩6mm），中脊宽12mm' });
         }
 
         const avgP = pitchSamples.length ? pitchSamples.reduce((a, b) => a + b, 0) / pitchSamples.length : pitch;
@@ -2607,7 +2589,7 @@
         watchstrap: '手工表带 Watch Strap',
         keycase: '三折钥匙包 Key Organizer',
         pearpouch: `梨形围边包 (${state.pearOrientation === 'v' ? '竖款' : '横款'}) Pear Pouch`,
-        a5binder: `A5 活页笔记本皮套 (第${state.a5Sheet}/3张 A4)`,
+        a5binder: `A5 活页笔记本皮套 (第${state.a5Sheet}/8张 A4)`,
         tote: '托特包 Tote Bag',
         bucket: '水桶包 Bucket Bag',
         clutch: '信封手拿包 Envelope Clutch',
