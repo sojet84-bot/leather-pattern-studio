@@ -118,6 +118,22 @@
                 <span class="text-xs text-[var(--muted-foreground)]">你的 PDF · 3 张 A4 分页</span>
               </div>
             </button>
+            <button data-design="tote" type="button" class="design-btn text-left p-2.5 rounded-lg border transition cursor-pointer">
+              <div class="text-xs font-semibold">托特包</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">盒角底+双手挽+内袋</div>
+            </button>
+            <button data-design="bucket" type="button" class="design-btn text-left p-2.5 rounded-lg border transition cursor-pointer">
+              <div class="text-xs font-semibold">水桶包</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">圆底筒身+抽绳道</div>
+            </button>
+            <button data-design="clutch" type="button" class="design-btn text-left p-2.5 rounded-lg border transition cursor-pointer">
+              <div class="text-xs font-semibold">信封手拿包</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">一体尖角盖+侧围</div>
+            </button>
+            <button data-design="crossbody" type="button" class="design-btn text-left p-2.5 rounded-lg border transition cursor-pointer">
+              <div class="text-xs font-semibold">斜挎包</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">围边条+袋盖/拉链</div>
+            </button>
           </div>
         </section>
 
@@ -281,6 +297,188 @@
             <div class="text-xs text-[var(--muted-foreground)]">
               已含：拼接连接线、插扣位、双穿槽、八角补强片、4联弧口卡位、活页隔页、尖头搭扣带与笔插
             </div>
+          </div>
+
+          <div id="group-tote-dims" class="space-y-2.5" style="display:none;">
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">成品宽度</span>
+              <input id="toteW" type="number" step="5" min="240" max="480" value="360"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">成品高度</span>
+              <input id="toteH" type="number" step="5" min="260" max="500" value="380"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">袋深 (盒角)</span>
+              <input id="toteD" type="number" step="5" min="60" max="200" value="120"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">手挽宽度</span>
+              <input id="toteHandleW" type="number" step="1" min="15" max="40" value="25"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">手挽总长 (单条)</span>
+              <input id="toteHandleLen" type="number" step="10" min="350" max="800" value="600"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">内贴袋</span>
+              <select id="totePocket" class="w-full px-2 py-1.5 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+                <option value="yes" selected>加内贴袋</option>
+                <option value="no">不要</option>
+              </select>
+            </label>
+          </div>
+            <div class="text-xs text-[var(--muted-foreground)]">尺寸为常用默认值，可自由调整；裁片超出 A4 时请用 SVG / 激光或分片打印</div>
+          </div>
+
+          <div id="group-bucket-dims" class="space-y-2.5" style="display:none;">
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">袋底直径 Ø</span>
+              <input id="bucketDia" type="number" step="5" min="140" max="300" value="200"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">成品高度</span>
+              <input id="bucketH" type="number" step="5" min="180" max="400" value="280"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">抽绳道高度</span>
+              <input id="bucketChannelH" type="number" step="1" min="28" max="70" value="42"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">肩带宽度</span>
+              <input id="bucketStrapW" type="number" step="1" min="12" max="35" value="20"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">肩带总长</span>
+              <input id="bucketStrapLen" type="number" step="10" min="700" max="1300" value="1000"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">束口方式</span>
+              <select id="bucketNote" class="w-full px-2 py-1.5 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+                <option value="drawstring" selected>抽绳+气眼</option>
+              </select>
+            </label>
+          </div>
+            <div class="text-xs text-[var(--muted-foreground)]">筒身宽按圆周 π×Ø 自动计算；斜挎肩带总长参考 1010–1270mm</div>
+          </div>
+
+          <div id="group-clutch-dims" class="space-y-2.5" style="display:none;">
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">成品宽度</span>
+              <input id="clutchW" type="number" step="5" min="180" max="340" value="260"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">成品高度</span>
+              <input id="clutchH" type="number" step="5" min="110" max="240" value="170"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">袋深 (侧围)</span>
+              <input id="clutchD" type="number" step="2" min="10" max="70" value="30"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">信封盖长度</span>
+              <input id="clutchFlapH" type="number" step="5" min="70" max="180" value="115"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">内卡位片</span>
+              <select id="clutchCards" class="w-full px-2 py-1.5 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+                <option value="yes" selected>加 3 卡位片</option>
+                <option value="no">不要</option>
+              </select>
+            </label>
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">开合方式</span>
+              <select id="clutchNote" class="w-full px-2 py-1.5 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+                <option value="snap" selected>磁扣</option>
+              </select>
+            </label>
+          </div>
+            <div class="text-xs text-[var(--muted-foreground)]">一体主身沿折线成型；磁扣位置为参考，装配前请实物对位</div>
+          </div>
+
+          <div id="group-cross-dims" class="space-y-2.5" style="display:none;">
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">成品宽度</span>
+              <input id="crossW" type="number" step="5" min="160" max="340" value="240"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">成品高度</span>
+              <input id="crossH" type="number" step="5" min="120" max="260" value="175"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">袋深 (围边)</span>
+              <input id="crossD" type="number" step="5" min="35" max="120" value="65"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">袋盖长度</span>
+              <input id="crossFlapH" type="number" step="5" min="80" max="200" value="130"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">肩带总长</span>
+              <input id="crossStrapLen" type="number" step="10" min="800" max="1400" value="1150"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">肩带宽度</span>
+              <input id="crossStrapW" type="number" step="1" min="12" max="35" value="20"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">开合方式</span>
+              <select id="crossClosure" class="w-full px-2 py-1.5 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+                <option value="flap" selected>袋盖+磁扣</option>
+                <option value="zip">拉链顶片</option>
+              </select>
+            </label>
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">内贴袋</span>
+              <select id="crossPocket" class="w-full px-2 py-1.5 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+                <option value="yes" selected>加内贴袋</option>
+                <option value="no">不要</option>
+              </select>
+            </label>
+          </div>
+            <div class="text-xs text-[var(--muted-foreground)]">围边条长 = 2×高 + 宽；斜挎垂距参考 ≥550mm</div>
           </div>
 
           <div class="space-y-1">
@@ -534,6 +732,12 @@
       a5CoverH: 240,
       a5SpineW: 36,
       a5FrameW: 15,
+      // Handbags (parametric defaults, adjustable)
+      toteW: 360, toteH: 380, toteD: 120, toteHandleLen: 600, toteHandleW: 25, totePocket: 'yes',
+      bucketDia: 200, bucketH: 280, bucketChannelH: 42, bucketStrapLen: 1000, bucketStrapW: 20,
+      clutchW: 260, clutchH: 170, clutchD: 30, clutchFlapH: 115, clutchCards: 'yes',
+      crossW: 240, crossH: 175, crossD: 65, crossFlapH: 130, crossStrapLen: 1150, crossStrapW: 20,
+      crossClosure: 'flap', crossPocket: 'yes',
       // View / output
       mode: 'complete',
       showHoles: true,
@@ -688,6 +892,435 @@
         return { cut: '#dc2626', stitch: 'none', punch: '#2563eb', fold: '#d97706', text: muted, border };
       }
       return { cut: fg, stitch: primary, punch: primary, fold: warning, text: muted, border };
+    }
+
+    // ---- Handbag patterns (tote / bucket / envelope clutch / crossbody) ----
+    // Original parametric construction. Dimensions are sensible leathercraft
+    // defaults exposed as adjustable parameters, not values copied from a book.
+
+    function stitchSegments(segs, pitch) {
+      const pts = [];
+      const dParts = [];
+      let len = 0;
+      for (const [x1, y1, x2, y2] of segs) {
+        const s = sampleLine(x1, y1, x2, y2, pitch, true);
+        for (const p of s.pts) {
+          const last = pts[pts.length - 1];
+          if (!last || Math.hypot(p.x - last.x, p.y - last.y) > 0.4) pts.push(p);
+        }
+        len += s.len;
+        dParts.push(`M ${r2(x1)} ${r2(y1)} L ${r2(x2)} ${r2(y2)}`);
+      }
+      return { pts, len, avgPitch: len / Math.max(1, pts.length - 1), d: dParts.join(' ') };
+    }
+
+    function stitchSides(x, y, w, h, inset, pitch, sides) {
+      const x1 = x + inset, y1 = y + inset, x2 = x + w - inset, y2 = y + h - inset;
+      const map = {
+        top: [x1, y1, x2, y1],
+        right: [x2, y1, x2, y2],
+        bottom: [x2, y2, x1, y2],
+        left: [x1, y2, x1, y1],
+      };
+      return stitchSegments(sides.map((s) => map[s]), pitch);
+    }
+
+    function stitchCircle(cx, cy, r, pitch) {
+      const circ = 2 * Math.PI * r;
+      const n = Math.max(8, Math.round(circ / pitch));
+      const pts = [];
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+        pts.push({ x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) });
+      }
+      const d = `M ${r2(cx - r)} ${r2(cy)} A ${r2(r)} ${r2(r)} 0 1 0 ${r2(cx + r)} ${r2(cy)} A ${r2(r)} ${r2(r)} 0 1 0 ${r2(cx - r)} ${r2(cy)} Z`;
+      return { pts, len: circ, avgPitch: circ / n, d };
+    }
+
+    function circlePath(cx, cy, r) {
+      return `M ${r2(cx - r)} ${r2(cy)} A ${r2(r)} ${r2(r)} 0 1 0 ${r2(cx + r)} ${r2(cy)} A ${r2(r)} ${r2(r)} 0 1 0 ${r2(cx - r)} ${r2(cy)} Z`;
+    }
+
+    // Shelf-pack large bag pieces onto a 1:1 sheet bigger than A4 when needed.
+    function packBagParts(specs) {
+      const maxW = Math.max(...specs.map((s) => s.w));
+      const rowW = Math.max(640, Math.min(1220, maxW + 40));
+      const parts = [];
+      let x = 20, y = 36, rowH = 0;
+      for (const spec of specs) {
+        if (x > 20 && x + spec.w > rowW + 20) {
+          x = 20;
+          y += rowH + 40;
+          rowH = 0;
+        }
+        parts.push(spec.make(x, y));
+        x += spec.w + 36;
+        rowH = Math.max(rowH, spec.h);
+      }
+      return { parts, sheetW: rowW + 40, sheetH: y + rowH + 92 };
+    }
+
+    function buildBagGeometry(T, m, R, pitch, trim) {
+      const sa = m + trim; // seam allowance from stitch line to cut edge
+      const hem = 12; // top hem / facing fold allowance
+      const specs = [];
+      let finishedText = '';
+
+      const strapSpec = (id, name, qty, len, wid, note, endHoles) => ({
+        w: len, h: wid,
+        make: (x, y) => {
+          const inset = Math.min(sa, Math.max(2.2, wid * 0.18));
+          const hardware = [];
+          if (endHoles) {
+            for (let i = 0; i < endHoles; i++) {
+              hardware.push({ type: 'circle', cx: x + len - 30 - i * 25, cy: y + wid / 2, r: 1.8, label: i === 0 ? '调节孔' : '' });
+            }
+          }
+          return {
+            id, name, qty, x, y, w: len, h: wid,
+            thickness: `${r1(T)} mm`, note,
+            path: roundedRectPath(x, y, len, wid, Math.min(Math.max(R, 3), wid / 2)),
+            trimPath: null,
+            stitch: stitchSides(x, y, len, wid, inset, pitch, ['top', 'bottom']),
+            hardware,
+          };
+        },
+      });
+
+      const tabSpec = (id, name, qty, w, h, note, withSlot) => ({
+        w, h,
+        make: (x, y) => ({
+          id, name, qty, x, y, w, h,
+          thickness: `${r1(T)} mm`, note,
+          path: roundedRectPath(x, y, w, h, Math.min(Math.max(R, 4), w / 2)),
+          trimPath: null,
+          stitch: stitchSides(x, y, w, h, Math.min(sa, 3.5), pitch, ['top', 'right', 'bottom', 'left']),
+          hardware: withSlot
+            ? [{ type: 'slot', cx: x + w / 2, cy: y + 16, w: w - 12, h: 4, label: 'D环位' },
+               { type: 'circle', cx: x + w / 2, cy: y + h - 14, r: 2, label: '铆钉' }]
+            : [{ type: 'circle', cx: x + w / 2, cy: y + 15, r: 2, label: '铆钉' },
+               { type: 'circle', cx: x + w / 2, cy: y + h - 15, r: 2, label: '' }],
+        }),
+      });
+
+      const pocketSpec = (id, pw, ph, note) => ({
+        w: pw, h: ph,
+        make: (x, y) => ({
+          id, name: '内贴袋 (Inner Pocket)', qty: 1, x, y, w: pw, h: ph,
+          thickness: `${r1(Math.max(0.7, T * 0.7))} mm`, note,
+          path: roundedRectPath(x, y, pw, ph, Math.min(R + 2, 10)),
+          trimPath: null,
+          stitch: stitchSides(x, y, pw, ph, sa, pitch, ['left', 'bottom', 'right']),
+          foldLines: [{ x1: x, y1: y + hem, x2: x + pw, y2: y + hem, label: '袋口折边' }],
+        }),
+      });
+
+      if (state.design === 'tote') {
+        const W = state.toteW, H = state.toteH, D = state.toteD;
+        const notch = D / 2;
+        const panelW = W + D + 2 * sa;
+        const panelH = H + notch + hem + sa;
+        specs.push({
+          w: panelW, h: panelH,
+          make: (x, y) => ({
+            id: 'A', name: '前/后片 (Front/Back)', qty: 2, x, y, w: panelW, h: panelH,
+            thickness: `${r1(T)} mm`,
+            note: `盒角底：底角各切 ${r1(notch)}×${r1(notch)}mm 缺口，沿折线捏合缝制成 ${r1(D)}mm 袋深`,
+            path: [
+              `M ${r2(x)} ${r2(y)}`, `L ${r2(x + panelW)} ${r2(y)}`,
+              `L ${r2(x + panelW)} ${r2(y + panelH - notch)}`, `L ${r2(x + panelW - notch)} ${r2(y + panelH - notch)}`,
+              `L ${r2(x + panelW - notch)} ${r2(y + panelH)}`, `L ${r2(x + notch)} ${r2(y + panelH)}`,
+              `L ${r2(x + notch)} ${r2(y + panelH - notch)}`, `L ${r2(x)} ${r2(y + panelH - notch)}`, 'Z',
+            ].join(' '),
+            trimPath: null,
+            stitch: stitchSegments([
+              [x + sa, y + hem, x + sa, y + panelH - notch - sa],
+              [x + notch + sa, y + panelH - sa, x + panelW - notch - sa, y + panelH - sa],
+              [x + panelW - sa, y + panelH - notch - sa, x + panelW - sa, y + hem],
+            ], pitch),
+            foldLines: [
+              { x1: x, y1: y + hem, x2: x + panelW, y2: y + hem, label: '袋口折边' },
+              { x1: x + notch, y1: y + panelH - notch, x2: x + panelW - notch, y2: y + panelH - notch, label: '袋底折线' },
+              { x1: x + notch, y1: y + panelH - notch, x2: x + notch, y2: y + panelH, label: '盒角' },
+              { x1: x + panelW - notch, y1: y + panelH - notch, x2: x + panelW - notch, y2: y + panelH, label: '盒角' },
+            ],
+          }),
+        });
+        const handle = strapSpec('B', '手挽/肩带 (Handle)', 2, state.toteHandleLen, state.toteHandleW,
+          `两端各预留约 60mm 缝入固定片；垂距约 ${Math.round(state.toteHandleLen / 2 - 60)}mm`, 0);
+        const baseMake = handle.make;
+        handle.make = (x, y) => {
+          const p = baseMake(x, y);
+          p.hardware = [
+            { type: 'circle', cx: x + 32, cy: y + state.toteHandleW / 2, r: 2, label: '铆钉位' },
+            { type: 'circle', cx: x + state.toteHandleLen - 32, cy: y + state.toteHandleW / 2, r: 2, label: '' },
+          ];
+          return p;
+        };
+        specs.push(handle);
+        specs.push(tabSpec('C', '手挽固定片 (Handle Tab)', 4, 36, 80,
+          '缝在前/后片外侧分散拉力，手挽端夹入片下', false));
+        if (state.totePocket === 'yes') {
+          specs.push(pocketSpec('D', Math.min(220, Math.round(W * 0.55)), 175,
+            '贴缝于后片内侧，袋口先折边车线'));
+        }
+        finishedText = `${r1(W)} × ${r1(H)} × ${r1(D)} mm (托特)`;
+      } else if (state.design === 'bucket') {
+        const Db = state.bucketDia, H = state.bucketH, chH = state.bucketChannelH;
+        const circ = Math.PI * Db;
+        const bodyW = circ + 2 * sa;
+        const bodyH = H + sa + 8;
+        specs.push({
+          w: bodyW, h: bodyH,
+          make: (x, y) => ({
+            id: 'A', name: '筒身主片 (Body)', qty: 1, x, y, w: bodyW, h: bodyH,
+            thickness: `${r1(T)} mm`,
+            note: `宽 = 圆周 π×Ø${r1(Db)} + 缝份；两短边相接成筒，后中缝对齐`,
+            path: roundedRectPath(x, y, bodyW, bodyH, 2),
+            trimPath: null,
+            stitch: stitchSegments([
+              [x + sa, y + 8, x + sa, y + bodyH - sa],
+              [x + sa, y + bodyH - sa, x + bodyW - sa, y + bodyH - sa],
+              [x + bodyW - sa, y + bodyH - sa, x + bodyW - sa, y + 8],
+              [x + sa, y + 8 + sa, x + bodyW - sa, y + 8 + sa],
+            ], pitch),
+            foldLines: [
+              { x1: x + bodyW / 2, y1: y, x2: x + bodyW / 2, y2: y + bodyH, label: '前中线' },
+              { x1: x, y1: y + 8, x2: x + bodyW, y2: y + 8, label: '抽绳道接线' },
+            ],
+          }),
+        });
+        const baseDia = Db + 2 * sa;
+        specs.push({
+          w: baseDia, h: baseDia,
+          make: (x, y) => ({
+            id: 'B', name: '圆形袋底 (Round Base)', qty: 1, x, y, w: baseDia, h: baseDia,
+            thickness: `${r1(T)} mm`,
+            note: `成品 Ø${r1(Db)}mm；与筒身底边对位缝合，可加底钉`,
+            path: circlePath(x + baseDia / 2, y + baseDia / 2, baseDia / 2),
+            trimPath: null,
+            stitch: stitchCircle(x + baseDia / 2, y + baseDia / 2, Db / 2, pitch),
+            hardware: [{ type: 'circle', cx: x + baseDia / 2, cy: y + baseDia / 2, r: 1.5, label: '中心' }],
+          }),
+        });
+        const chanH = chH + 20;
+        specs.push({
+          w: bodyW, h: chanH,
+          make: (x, y) => {
+            const eyelets = [];
+            const nEye = 8;
+            for (let i = 0; i < nEye; i++) {
+              eyelets.push({
+                type: 'circle',
+                cx: x + sa + (circ / nEye) * (i + 0.5),
+                cy: y + chanH / 2, r: 2.4, label: i === 0 ? '气眼位' : '',
+              });
+            }
+            return {
+              id: 'C', name: '抽绳道 (Drawstring Channel)', qty: 1, x, y, w: bodyW, h: chanH,
+              thickness: `${r1(Math.max(0.8, T * 0.8))} mm`,
+              note: '上下各折入 10mm，8 个气眼穿抽绳束口',
+              path: roundedRectPath(x, y, bodyW, chanH, 2),
+              trimPath: null,
+              stitch: stitchSegments([
+                [x + sa, y + 10 + sa, x + bodyW - sa, y + 10 + sa],
+                [x + sa, y + chanH - 10 - sa, x + bodyW - sa, y + chanH - 10 - sa],
+              ], pitch),
+              foldLines: [
+                { x1: x, y1: y + 10, x2: x + bodyW, y2: y + 10, label: '上折' },
+                { x1: x, y1: y + chanH - 10, x2: x + bodyW, y2: y + chanH - 10, label: '下折' },
+              ],
+              hardware: eyelets,
+            };
+          },
+        });
+        specs.push(strapSpec('D', '肩带 (Shoulder Strap)', 1, state.bucketStrapLen, state.bucketStrapW,
+          '一端固定、一端调节孔配带扣；斜挎总长参考 1010–1270mm', 5));
+        specs.push(tabSpec('E', 'D环固定片 (Strap Tab)', 2, 30, 88,
+          '缝在筒身两侧上部，D 环穿入槽位', true));
+        specs.push({
+          w: Math.round(circ + 320), h: 10,
+          make: (x, y) => ({
+            id: 'F', name: '抽绳 (Drawstring)', qty: 1, x, y, w: Math.round(circ + 320), h: 10,
+            thickness: 'Ø5–8 mm 皮绳/棉绳',
+            note: '穿过抽绳道气眼，两端打结或加绳尾扣',
+            path: roundedRectPath(x, y, Math.round(circ + 320), 10, 5),
+            trimPath: null, stitch: null,
+          }),
+        });
+        finishedText = `Ø${r1(Db)} × ${r1(H)} mm (水桶)`;
+      } else if (state.design === 'clutch') {
+        const W = state.clutchW, H = state.clutchH, D = state.clutchD, flapH = state.clutchFlapH;
+        const bodyW = W + 2 * sa;
+        const frontH = H - 10;
+        const totalH = flapH + H + D + frontH + hem;
+        const yFlapFold = flapH;
+        const yBackBot = flapH + H;
+        const yFrontTop = flapH + H + D;
+        specs.push({
+          w: bodyW, h: totalH,
+          make: (x, y) => ({
+            id: 'A', name: '一体主身+信封盖 (Body and Flap)', qty: 1, x, y, w: bodyW, h: totalH,
+            thickness: `${r1(T)} mm`,
+            note: '自上而下：尖角盖 / 后片 / 袋底 / 前片，沿折线成型',
+            path: [
+              `M ${r2(x + bodyW / 2)} ${r2(y)}`,
+              `L ${r2(x + bodyW)} ${r2(y + yFlapFold)}`,
+              `L ${r2(x + bodyW)} ${r2(y + totalH)}`,
+              `L ${r2(x)} ${r2(y + totalH)}`,
+              `L ${r2(x)} ${r2(y + yFlapFold)}`, 'Z',
+            ].join(' '),
+            trimPath: null,
+            stitch: stitchSegments([
+              [x + sa, y + yFlapFold + 6, x + sa, y + yBackBot - 4],
+              [x + bodyW - sa, y + yFlapFold + 6, x + bodyW - sa, y + yBackBot - 4],
+              [x + sa, y + yFrontTop + 4, x + sa, y + totalH - sa],
+              [x + sa, y + totalH - sa, x + bodyW - sa, y + totalH - sa],
+              [x + bodyW - sa, y + totalH - sa, x + bodyW - sa, y + yFrontTop + 4],
+            ], pitch),
+            foldLines: [
+              { x1: x, y1: y + yFlapFold, x2: x + bodyW, y2: y + yFlapFold, label: '盖折线' },
+              { x1: x, y1: y + yBackBot, x2: x + bodyW, y2: y + yBackBot, label: '后片/袋底' },
+              { x1: x, y1: y + yFrontTop, x2: x + bodyW, y2: y + yFrontTop, label: '袋底/前片' },
+              { x1: x, y1: y + totalH - hem, x2: x + bodyW, y2: y + totalH - hem, label: '前片袋口折边' },
+            ],
+            hardware: [
+              { type: 'circle', cx: x + bodyW / 2, cy: y + 30, r: 2.2, label: '磁扣(盖)' },
+              { type: 'circle', cx: x + bodyW / 2, cy: y + yFrontTop + 42, r: 2.2, label: '磁扣(身)' },
+            ],
+          }),
+        });
+        const gusW = D + 2 * sa;
+        specs.push({
+          w: gusW, h: frontH,
+          make: (x, y) => ({
+            id: 'B', name: '侧围 (Side Gusset)', qty: 2, x, y, w: gusW, h: frontH,
+            thickness: `${r1(Math.max(0.7, T * 0.7))} mm`,
+            note: `左右各 1 片，给袋身 ${r1(D)}mm 深度；上端削薄易收口`,
+            path: roundedRectPath(x, y, gusW, frontH, Math.min(R + 4, gusW / 2)),
+            trimPath: null,
+            stitch: stitchSides(x, y, gusW, frontH, sa, pitch, ['left', 'bottom', 'right']),
+          }),
+        });
+        if (state.clutchCards === 'yes') {
+          const cw = W - 34;
+          specs.push({
+            w: cw, h: 96,
+            make: (x, y) => ({
+              id: 'C', name: '内卡位片 (Card Panel)', qty: 1, x, y, w: cw, h: 96,
+              thickness: `${r1(Math.max(0.6, T * 0.55))} mm`,
+              note: '贴缝于前片内侧，3 道卡位开口线先开槽再叠缝',
+              path: roundedRectPath(x, y, cw, 96, Math.min(R + 2, 8)),
+              trimPath: null,
+              stitch: stitchSides(x, y, cw, 96, sa, pitch, ['left', 'bottom', 'right']),
+              foldLines: [30, 56, 82].map((dy, i) => ({
+                x1: x + 14, y1: y + dy, x2: x + cw - 14, y2: y + dy, label: `卡位${i + 1}`,
+              })),
+            }),
+          });
+        }
+        specs.push(strapSpec('D', '腕带 (Wrist Strap)', 1, 300, 14,
+          '可选：两端叠合缝入侧围上端成环', 0));
+        finishedText = `${r1(W)} × ${r1(H)} × ${r1(D)} mm (信封手拿)`;
+      } else if (state.design === 'crossbody') {
+        const W = state.crossW, H = state.crossH, D = state.crossD;
+        const panelW = W + 2 * sa;
+        const panelH = H + hem + sa;
+        specs.push({
+          w: panelW, h: panelH,
+          make: (x, y) => ({
+            id: 'A', name: '前/后片 (Front/Back)', qty: 2, x, y, w: panelW, h: panelH,
+            thickness: `${r1(T)} mm`,
+            note: state.crossClosure === 'flap'
+              ? '后片上沿接袋盖；两侧及底边与围边条缝合'
+              : '上沿接拉链片；两侧及底边与围边条缝合',
+            path: roundedRectPath(x, y, panelW, panelH, Math.min(R + 4, 12)),
+            trimPath: null,
+            stitch: stitchSides(x, y, panelW, panelH, sa, pitch, ['left', 'bottom', 'right']),
+            foldLines: [{ x1: x, y1: y + hem, x2: x + panelW, y2: y + hem, label: '袋口折边' }],
+          }),
+        });
+        const gusLen = 2 * H + W + 2 * sa;
+        const gusWid = D + 2 * sa;
+        specs.push({
+          w: gusLen, h: gusWid,
+          make: (x, y) => ({
+            id: 'B', name: '围边条/侧围 (Gusset Strip)', qty: 1, x, y, w: gusLen, h: gusWid,
+            thickness: `${r1(T)} mm`,
+            note: `长 = 2×高 + 宽 + 缝份；沿两道折线围合两侧与袋底，成 ${r1(D)}mm 袋深`,
+            path: roundedRectPath(x, y, gusLen, gusWid, 3),
+            trimPath: null,
+            stitch: stitchSides(x, y, gusLen, gusWid, sa, pitch, ['top', 'bottom']),
+            foldLines: [
+              { x1: x + sa + H, y1: y, x2: x + sa + H, y2: y + gusWid, label: '底角折线' },
+              { x1: x + sa + H + W, y1: y, x2: x + sa + H + W, y2: y + gusWid, label: '底角折线' },
+            ],
+          }),
+        });
+        if (state.crossClosure === 'flap') {
+          const flapH = state.crossFlapH;
+          const fr = Math.min(28, flapH * 0.35);
+          specs.push({
+            w: panelW, h: flapH,
+            make: (x, y) => ({
+              id: 'C', name: '袋盖 (Flap)', qty: 1, x, y, w: panelW, h: flapH,
+              thickness: `${r1(T)} mm`,
+              note: '上边缝入后片袋口，磁扣与前片对位',
+              path: [
+                `M ${r2(x)} ${r2(y)}`, `L ${r2(x + panelW)} ${r2(y)}`,
+                `L ${r2(x + panelW)} ${r2(y + flapH - fr)}`,
+                `Q ${r2(x + panelW)} ${r2(y + flapH)} ${r2(x + panelW - fr)} ${r2(y + flapH)}`,
+                `L ${r2(x + fr)} ${r2(y + flapH)}`,
+                `Q ${r2(x)} ${r2(y + flapH)} ${r2(x)} ${r2(y + flapH - fr)}`, 'Z',
+              ].join(' '),
+              trimPath: null,
+              stitch: stitchSides(x, y, panelW, flapH, sa, pitch, ['left', 'bottom', 'right']),
+              hardware: [{ type: 'circle', cx: x + panelW / 2, cy: y + flapH - 26, r: 2.2, label: '磁扣(盖)' }],
+            }),
+          });
+        } else {
+          specs.push({
+            w: panelW, h: 42,
+            make: (x, y) => ({
+              id: 'C', name: '拉链顶片 (Zip Panel)', qty: 2, x, y, w: panelW, h: 42,
+              thickness: `${r1(Math.max(0.8, T * 0.8))} mm`,
+              note: '两片夹缝拉链齿带后接前/后片袋口',
+              path: roundedRectPath(x, y, panelW, 42, 3),
+              trimPath: null,
+              stitch: stitchSides(x, y, panelW, 42, sa, pitch, ['top', 'bottom']),
+              hardware: [{ type: 'slot', cx: x + panelW / 2, cy: y + 21, w: Math.max(60, W - 46), h: 5, label: '拉链开口' }],
+            }),
+          });
+        }
+        specs.push(strapSpec('D', '斜挎肩带 (Crossbody Strap)', 1, state.crossStrapLen, state.crossStrapW,
+          '配带扣调节；斜挎总长参考 1010–1270mm，垂距 ≥550mm', 5));
+        specs.push(tabSpec('E', 'D环固定片 (Strap Tab)', 2, 30, 80,
+          '缝在围边条两侧上端，D 环连接肩带钩扣', true));
+        if (state.crossPocket === 'yes') {
+          specs.push(pocketSpec('F', Math.min(190, Math.round(W * 0.72)), 140,
+            '贴缝于后片内侧，袋口先折边车线'));
+        }
+        finishedText = `${r1(W)} × ${r1(H)} × ${r1(D)} mm (斜挎)`;
+      }
+
+      const packed = packBagParts(specs);
+      let totalHoles = 0, totalSeamLen = 0;
+      for (const p of packed.parts) {
+        if (p.stitch) {
+          totalHoles += p.stitch.pts.length;
+          totalSeamLen += p.stitch.len;
+        }
+      }
+      return {
+        parts: packed.parts,
+        finishedText,
+        totalHoles,
+        totalSeamLen,
+        avgPitch: totalHoles > 1 ? totalSeamLen / (totalHoles - 1) : pitch,
+        sheetW: packed.sheetW,
+        sheetH: packed.sheetH,
+        foldExtra: 0,
+      };
     }
 
     function buildGeometry() {
@@ -1763,6 +2396,8 @@
           sheetH: 297,
           foldExtra: 0,
         };
+      } else if (['tote', 'bucket', 'clutch', 'crossbody'].includes(state.design)) {
+        return buildBagGeometry(T, m, R, pitch, trim);
       }
     }
 
@@ -1779,7 +2414,11 @@
         watchstrap: '手工表带 Watch Strap',
         keycase: '三折钥匙包 Key Organizer',
         pearpouch: `梨形围边包 (${state.pearOrientation === 'v' ? '竖款' : '横款'}) Pear Pouch`,
-        a5binder: `A5 活页笔记本皮套 (第${state.a5Sheet}/3张 A4)`
+        a5binder: `A5 活页笔记本皮套 (第${state.a5Sheet}/3张 A4)`,
+        tote: '托特包 Tote Bag',
+        bucket: '水桶包 Bucket Bag',
+        clutch: '信封手拿包 Envelope Clutch',
+        crossbody: '斜挎包 Crossbody Bag'
       };
 
       let out = [];
@@ -1793,7 +2432,10 @@
       // Subtle A4 grid in preview only
       if (!forExport && state.showA4 && !isLaser) {
         out.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="url(#grid10)" stroke="${c.border}" stroke-width="0.4" />`);
-        out.push(`<text x="6" y="8" fill="${c.text}" font-size="3.2" font-family="ui-monospace, monospace">A4 210 × 297 mm · 1:1 实寸比例</text>`);
+        const sheetLabel = (W > 210 || H > 297)
+          ? `${W} × ${H} mm · 1:1 实寸 · 超出 A4 请用 SVG/激光或分片打印`
+          : 'A4 210 × 297 mm · 1:1 实寸比例';
+        out.push(`<text x="6" y="8" fill="${c.text}" font-size="3.2" font-family="ui-monospace, monospace">${sheetLabel}</text>`);
       } else if (!forExport && state.showA4) {
         out.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="${c.border}" stroke-width="0.35" stroke-dasharray="2,2" />`);
       }
@@ -1945,12 +2587,17 @@
       const isKey = d === 'keycase';
       const isPear = d === 'pearpouch';
       const isA5 = d === 'a5binder';
+      const isBag = ['tote', 'bucket', 'clutch', 'crossbody'].includes(d);
 
       $('group-card-dims').style.display = isCard ? 'grid' : 'none';
       $('group-watch-dims').style.display = isWatch ? 'block' : 'none';
       $('group-key-dims').style.display = isKey ? 'grid' : 'none';
       $('group-pear-dims').style.display = isPear ? 'block' : 'none';
       $('group-a5-dims').style.display = isA5 ? 'block' : 'none';
+      $('group-tote-dims').style.display = d === 'tote' ? 'block' : 'none';
+      $('group-bucket-dims').style.display = d === 'bucket' ? 'block' : 'none';
+      $('group-clutch-dims').style.display = d === 'clutch' ? 'block' : 'none';
+      $('group-cross-dims').style.display = d === 'crossbody' ? 'block' : 'none';
       $('wrap-fold-factor').style.display = (isBifold || isKey) ? 'block' : 'none';
       $('wrap-gusset-depth').style.display = isAccordion ? 'block' : 'none';
       $('wrap-flap-height').style.display = isAccordion ? 'block' : 'none';
@@ -2073,6 +2720,10 @@
       'keyBarWidth', 'keyCaseHeight',
       'pearWidth', 'pearFrontH', 'pearBackH', 'pearStripW',
       'a5CoverW', 'a5CoverH', 'a5SpineW', 'a5FrameW',
+      'toteW', 'toteH', 'toteD', 'toteHandleLen', 'toteHandleW',
+      'bucketDia', 'bucketH', 'bucketChannelH', 'bucketStrapLen', 'bucketStrapW',
+      'clutchW', 'clutchH', 'clutchD', 'clutchFlapH',
+      'crossW', 'crossH', 'crossD', 'crossFlapH', 'crossStrapLen', 'crossStrapW',
       'zoom'
     ];
     numInputs.forEach((id) => {
@@ -2095,6 +2746,13 @@
       updateUI();
     });
 
+    ['totePocket', 'clutchCards', 'crossClosure', 'crossPocket'].forEach((id) => {
+      $(id).addEventListener('change', (e) => {
+        state[id] = e.target.value;
+        updateUI();
+      });
+    });
+
     [['opt-holes', 'showHoles'], ['opt-dims', 'showDims'], ['opt-a4', 'showA4'], ['opt-cal', 'showCal']].forEach(([id, key]) => {
       $(id).addEventListener('change', (e) => {
         state[key] = e.target.checked;
@@ -2113,6 +2771,9 @@
       });
       $('thumbCutout').value = DEFAULTS.thumbCutout;
       $('strapTip').value = DEFAULTS.strapTip;
+      ['totePocket', 'clutchCards', 'crossClosure', 'crossPocket'].forEach((id) => {
+        $(id).value = DEFAULTS[id];
+      });
       $('opt-holes').checked = DEFAULTS.showHoles;
       $('opt-dims').checked = DEFAULTS.showDims;
       $('opt-a4').checked = DEFAULTS.showA4;
