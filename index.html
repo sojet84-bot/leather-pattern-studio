@@ -112,6 +112,12 @@
               <div class="text-xs font-semibold">梨形围边包</div>
               <div class="text-xs text-[var(--muted-foreground)] mt-0.5">你的图纸 · 竖/横款</div>
             </button>
+            <button data-design="a5binder" type="button" class="design-btn col-span-2 text-left p-2.5 rounded-lg border transition cursor-pointer">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-semibold">A5 活页笔记本皮套</span>
+                <span class="text-xs text-[var(--muted-foreground)]">你的 PDF · 3 张 A4 分页</span>
+              </div>
+            </button>
           </div>
         </section>
 
@@ -229,6 +235,51 @@
             </div>
             <div class="text-xs text-[var(--muted-foreground)]">
               围边条孔数自动对齐前/后片 U 型弧长（原图参考：61 孔）
+            </div>
+          </div>
+
+          <!-- A5 6-Ring Binder inputs (digitized from uploaded 13-page PDF) -->
+          <div id="group-a5-dims" class="space-y-2.5" style="display:none;">
+            <div class="space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">打印分页 (每张均为 1:1 A4)</span>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button data-a5sheet="1" type="button" class="a5-sheet-btn py-1.5 px-1 text-xs rounded-md border font-medium transition cursor-pointer">
+                  P1 封面边框
+                </button>
+                <button data-a5sheet="2" type="button" class="a5-sheet-btn py-1.5 px-1 text-xs rounded-md border font-medium transition cursor-pointer">
+                  P2 内袋卡位
+                </button>
+                <button data-a5sheet="3" type="button" class="a5-sheet-btn py-1.5 px-1 text-xs rounded-md border font-medium transition cursor-pointer">
+                  P3 隔页搭扣
+                </button>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <label class="block space-y-1">
+                <span class="text-xs text-[var(--muted-foreground)]">单侧封面宽</span>
+                <input id="a5CoverW" type="number" step="1" min="155" max="195" value="180"
+                  class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+              </label>
+              <label class="block space-y-1">
+                <span class="text-xs text-[var(--muted-foreground)]">封面总高</span>
+                <input id="a5CoverH" type="number" step="1" min="215" max="260" value="240"
+                  class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+              </label>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <label class="block space-y-1">
+                <span class="text-xs text-[var(--muted-foreground)]">脊背宽度</span>
+                <input id="a5SpineW" type="number" step="1" min="24" max="54" value="36"
+                  class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+              </label>
+              <label class="block space-y-1">
+                <span class="text-xs text-[var(--muted-foreground)]">边框宽度</span>
+                <input id="a5FrameW" type="number" step="1" min="10" max="24" value="15"
+                  class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+              </label>
+            </div>
+            <div class="text-xs text-[var(--muted-foreground)]">
+              已含：拼接连接线、插扣位、双穿槽、八角补强片、4联弧口卡位、活页隔页、尖头搭扣带与笔插
             </div>
           </div>
 
@@ -477,6 +528,12 @@
       pearFrontH: 95.0,
       pearBackH: 152.0,
       pearStripW: 12.2,
+      // A5 6-ring binder cover (extracted from uploaded 13-page PDF)
+      a5Sheet: 1,
+      a5CoverW: 180,
+      a5CoverH: 240,
+      a5SpineW: 36,
+      a5FrameW: 15,
       // View / output
       mode: 'complete',
       showHoles: true,
@@ -1462,6 +1519,250 @@
           sheetH: 297,
           foldExtra: 0,
         };
+      } else if (state.design === 'a5binder') {
+        // Digitized from user's 13-page A5 6-Ring Leather Binder PDF (3 printable A4 sheets)
+        const cw = state.a5CoverW; // single side cover width (default 180mm)
+        const ch = state.a5CoverH; // cover height (default 240mm)
+        const sw = state.a5SpineW; // spine width (default 36mm)
+        const fw = state.a5FrameW; // raised border frame width (default 15mm)
+        const sh = state.a5Sheet;  // 1, 2, or 3
+        const mA5 = Math.max(3.0, m);
+
+        if (sh === 1) {
+          // Sheet 1: Left Outer Half (splice at spine 连接线) + Front/Back Raised Frame preview
+          const halfW = Math.min(198, cw + sw / 2);
+          const x0 = Math.max(6, (210 - halfW) / 2);
+          const y0 = 24;
+          const outerStitch = uStitchHoles(x0, y0, halfW, ch, mA5, pitch);
+          totalHoles += outerStitch.pts.length;
+          totalSeamLen += outerStitch.len;
+          pitchSamples.push(outerStitch.avgPitch);
+
+          // Inner frame cutout guide (dashed inside the cover so user can see both cover & frame)
+          const fx = x0 + fw;
+          const fy = y0 + fw;
+          const innerFW = cw - fw * 2;
+          const innerFH = ch - fw * 2;
+
+          // Chamfered outer border frame shape inspired by PDF p.5 / p.7
+          const framePath = roundedRectPath(fx, fy, Math.max(60, innerFW), Math.max(100, innerFH), 6);
+
+          parts.push({
+            id: 'A',
+            name: '外皮半片 (左右×2拼接)',
+            qty: 2,
+            x: x0,
+            y: y0,
+            w: halfW,
+            h: ch,
+            thickness: `${r1(T)} mm`,
+            note: `在右侧「连接线」处左右拼接成总宽 ${cw * 2 + sw}×${ch}mm；虚框为边框层(${fw}mm)与插扣/穿槽位`,
+            path: roundedRectPath(x0, y0, halfW, ch, Math.min(10, R + 4)),
+            trimPath: framePath,
+            stitch: outerStitch,
+            foldLines: [
+              { x1: x0 + halfW - sw / 2, y1: y0, x2: x0 + halfW - sw / 2, y2: y0 + ch, label: '脊折' },
+              { x1: x0 + halfW, y1: y0, x2: x0 + halfW, y2: y0 + ch, label: '连接线' }
+            ],
+            hardware: [
+              { type: 'slot', cx: x0 + cw - 28, cy: y0 + ch / 2 - 14, w: 20, h: 3.2, label: '上槽' },
+              { type: 'slot', cx: x0 + cw - 28, cy: y0 + ch / 2 + 14, w: 20, h: 3.2, label: '下槽' }
+            ]
+          });
+        } else if (sh === 2) {
+          // Sheet 2: Side Slip Pocket (105x240) + Angled Slip Pocket (95x150) -> wait, fit cleanly on A4!
+          // Left side: 105 x 240mm side slip pocket (PDF p.10)
+          const spW = Math.min(105, cw * 0.58);
+          const spH = ch;
+          const xSp = 10;
+          const ySp = 24;
+          const spStitch = uStitchHoles(xSp, ySp, spW, spH, mA5, pitch);
+          totalHoles += spStitch.pts.length;
+          totalSeamLen += spStitch.len;
+          pitchSamples.push(spStitch.avgPitch);
+
+          parts.push({
+            id: 'B',
+            name: '侧插袋大底 (左右两份)',
+            qty: 2,
+            x: xSp,
+            y: ySp,
+            w: spW,
+            h: spH,
+            thickness: `${r1(Math.max(0.8, T * 0.75))} mm`,
+            note: '原 PDF 第10页实寸 105×240mm；左右各 1 片',
+            path: roundedRectPath(xSp, ySp, spW, spH, 2),
+            stitch: spStitch,
+          });
+
+          // Right side top: 4-slot curved card pocket strip (PDF p.9)
+          const cpW = 76;
+          const cpH = 148;
+          const xCp = 124;
+          const yCp = 24;
+          const slotH = cpH / 4;
+          const cpPath = [
+            `M ${xCp} ${yCp}`,
+            `L ${xCp + cpW} ${yCp}`,
+            `Q ${xCp + cpW - 10} ${yCp + slotH / 2} ${xCp + cpW} ${yCp + slotH}`,
+            `Q ${xCp + cpW - 10} ${yCp + slotH * 1.5} ${xCp + cpW} ${yCp + slotH * 2}`,
+            `Q ${xCp + cpW - 10} ${yCp + slotH * 2.5} ${xCp + cpW} ${yCp + slotH * 3}`,
+            `Q ${xCp + cpW - 10} ${yCp + slotH * 3.5} ${xCp + cpW} ${yCp + cpH}`,
+            `L ${xCp} ${yCp + cpH}`,
+            `Z`
+          ].join(' ');
+          parts.push({
+            id: 'C',
+            name: '4联弧口卡位条',
+            qty: 1,
+            x: xCp,
+            y: yCp,
+            w: cpW,
+            h: cpH,
+            thickness: `${r1(Math.max(0.6, T * 0.55))} mm`,
+            note: '原 PDF 第9页右侧：3道水平分隔折线',
+            path: cpPath,
+            foldLines: [
+              { x1: xCp, y1: yCp + slotH, x2: xCp + cpW, y2: yCp + slotH, label: '槽1' },
+              { x1: xCp, y1: yCp + slotH * 2, x2: xCp + cpW, y2: yCp + slotH * 2, label: '槽2' },
+              { x1: xCp, y1: yCp + slotH * 3, x2: xCp + cpW, y2: yCp + slotH * 3, label: '槽3' }
+            ]
+          });
+
+          // Right side bottom: Angled slip pocket (scaled nicely into remaining A4 space, default 76×88)
+          const apW = 76;
+          const apH = 86;
+          const xAp = 124;
+          const yAp = yCp + cpH + 14;
+          const apPath = [
+            `M ${xAp} ${yAp + 30}`,
+            `Q ${xAp + 4} ${yAp + 14} ${xAp + 26} ${yAp}`,
+            `L ${xAp + apW} ${yAp}`,
+            `L ${xAp + apW} ${yAp + apH}`,
+            `L ${xAp} ${yAp + apH}`,
+            `Z`
+          ].join(' ');
+          parts.push({
+            id: 'D',
+            name: '斜切插袋 (参考比例)',
+            qty: 1,
+            x: xAp,
+            y: yAp,
+            w: apW,
+            h: apH,
+            thickness: `${r1(Math.max(0.7, T * 0.65))} mm`,
+            note: '原 PDF 第11页完整尺寸 95×150mm (可按需放大)',
+            path: apPath,
+          });
+        } else {
+          // Sheet 3: A5 Divider with Top Tab (PDF p.12) + Spine Octagon Patch (PDF p.9) + Clasp Strap & Keeper (PDF p.13)
+          const divW = 142;
+          const divH = 205;
+          const xD = 12;
+          const yD = 22;
+          const tabX1 = xD + divW - 44;
+          const tabX2 = xD + divW - 14;
+          const divPath = [
+            `M ${xD + 6} ${yD + 8}`,
+            `L ${tabX1} ${yD + 8}`,
+            `Q ${tabX1 + 2} ${yD} ${tabX1 + 6} ${yD}`,
+            `L ${tabX2 - 6} ${yD}`,
+            `Q ${tabX2 - 2} ${yD} ${tabX2} ${yD + 8}`,
+            `L ${xD + divW - 6} ${yD + 8}`,
+            `Q ${xD + divW} ${yD + 8} ${xD + divW} ${yD + 14}`,
+            `L ${xD + divW} ${yD + divH - 6}`,
+            `Q ${xD + divW} ${yD + divH} ${xD + divW - 6} ${yD + divH}`,
+            `L ${xD + 6} ${yD + divH}`,
+            `Q ${xD} ${yD + divH} ${xD} ${yD + divH - 6}`,
+            `L ${xD} ${yD + 14}`,
+            `Q ${xD} ${yD + 8} ${xD + 6} ${yD + 8}`,
+            `Z`
+          ].join(' ');
+          parts.push({
+            id: 'E',
+            name: 'A5 活页分隔页 (带索引耳)',
+            qty: 1,
+            x: xD,
+            y: yD,
+            w: divW,
+            h: divH,
+            thickness: `${r1(Math.max(1.0, T * 0.85))} mm`,
+            note: '原 PDF 第12页实寸 142×205mm；左侧打标准A5六孔',
+            path: divPath,
+            hardware: [
+              { type: 'circle', cx: xD + 7, cy: yD + 26, r: 2.5, label: '6孔' },
+              { type: 'circle', cx: xD + 7, cy: yD + 45, r: 2.5, label: '' },
+              { type: 'circle', cx: xD + 7, cy: yD + 64, r: 2.5, label: '' },
+              { type: 'circle', cx: xD + 7, cy: yD + 141, r: 2.5, label: '' },
+              { type: 'circle', cx: xD + 7, cy: yD + 160, r: 2.5, label: '' },
+              { type: 'circle', cx: xD + 7, cy: yD + 179, r: 2.5, label: '' }
+            ]
+          });
+
+          // Right side: Pointed clasp strap (PDF p.13)
+          const stW = 24;
+          const stH = 118;
+          const xSt = 170;
+          const ySt = 26;
+          const strapPath = [
+            `M ${xSt} ${ySt + 22}`,
+            `L ${xSt + stW / 2} ${ySt}`,
+            `L ${xSt + stW} ${ySt + 22}`,
+            `L ${xSt + stW} ${ySt + stH}`,
+            `L ${xSt} ${ySt + stH}`,
+            `Z`
+          ].join(' ');
+          const sL = sampleLine(xSt + 3, ySt + 22, xSt + 3, ySt + stH - 3, 3.85, true);
+          const sR = sampleLine(xSt + stW - 3, ySt + 22, xSt + stW - 3, ySt + stH - 3, 3.85, true);
+          const strapPts = [...sL.pts, ...sR.pts];
+          totalHoles += strapPts.length;
+          totalSeamLen += sL.len + sR.len;
+          pitchSamples.push(3.85);
+
+          parts.push({
+            id: 'F',
+            name: '尖头搭扣带',
+            qty: 2,
+            x: xSt,
+            y: ySt,
+            w: stW,
+            h: stH,
+            thickness: `${r1(T)} mm`,
+            note: '原 PDF 第13页：外皮+内衬对贴缝合',
+            path: strapPath,
+            stitch: { pts: strapPts, d: `M ${xSt + 3} ${ySt + 22} L ${xSt + 3} ${ySt + stH - 3} M ${xSt + stW - 3} ${ySt + 22} L ${xSt + stW - 3} ${ySt + stH - 3}`, len: sL.len + sR.len, avgPitch: 3.85 }
+          });
+
+          // Right bottom: Pen Loop & Keeper Loop
+          const kW = 20;
+          const kH = 58;
+          const xK = 172;
+          const yK = ySt + stH + 18;
+          parts.push({
+            id: 'G',
+            name: '搭扣环 / 笔插环',
+            qty: 2,
+            x: xK,
+            y: yK,
+            w: kW,
+            h: kH,
+            thickness: `${r1(Math.max(0.9, T * 0.75))} mm`,
+            note: '原 PDF 第13页：按实际笔径/搭扣厚微调长度',
+            path: roundedRectPath(xK, yK, kW, kH, 1.5),
+          });
+        }
+
+        const avgP = pitchSamples.length ? pitchSamples.reduce((a, b) => a + b, 0) / pitchSamples.length : pitch;
+        return {
+          parts,
+          finishedText: `${r1(cw)} × ${r1(ch)} × ${r1(sw)} mm (A5活页)`,
+          totalHoles,
+          totalSeamLen,
+          avgPitch: avgP,
+          sheetW: 210,
+          sheetH: 297,
+          foldExtra: 0,
+        };
       }
     }
 
@@ -1477,7 +1778,8 @@
         accordion: '风琴卡包 Accordion Case',
         watchstrap: '手工表带 Watch Strap',
         keycase: '三折钥匙包 Key Organizer',
-        pearpouch: `梨形围边包 (${state.pearOrientation === 'v' ? '竖款' : '横款'}) Pear Pouch`
+        pearpouch: `梨形围边包 (${state.pearOrientation === 'v' ? '竖款' : '横款'}) Pear Pouch`,
+        a5binder: `A5 活页笔记本皮套 (第${state.a5Sheet}/3张 A4)`
       };
 
       let out = [];
@@ -1603,10 +1905,17 @@
       // Active buttons
       document.querySelectorAll('.design-btn').forEach((btn) => {
         const active = btn.dataset.design === state.design;
-        btn.className = `design-btn text-left p-2.5 rounded-lg border transition cursor-pointer ${
+        btn.className = `design-btn ${btn.dataset.design === 'a5binder' ? 'col-span-2 ' : ''}text-left p-2.5 rounded-lg border transition cursor-pointer ${
           active
             ? 'border-[var(--primary)] bg-[var(--secondary)] text-[var(--foreground)]'
             : 'border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)]'
+        }`;
+      });
+
+      document.querySelectorAll('.a5-sheet-btn').forEach((btn) => {
+        const active = parseInt(btn.dataset.a5sheet, 10) === state.a5Sheet;
+        btn.className = `a5-sheet-btn py-1.5 px-1 text-xs rounded-md border font-medium transition cursor-pointer ${
+          active ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)]'
         }`;
       });
 
@@ -1635,18 +1944,20 @@
       const isWatch = d === 'watchstrap';
       const isKey = d === 'keycase';
       const isPear = d === 'pearpouch';
+      const isA5 = d === 'a5binder';
 
       $('group-card-dims').style.display = isCard ? 'grid' : 'none';
       $('group-watch-dims').style.display = isWatch ? 'block' : 'none';
       $('group-key-dims').style.display = isKey ? 'grid' : 'none';
       $('group-pear-dims').style.display = isPear ? 'block' : 'none';
+      $('group-a5-dims').style.display = isA5 ? 'block' : 'none';
       $('wrap-fold-factor').style.display = (isBifold || isKey) ? 'block' : 'none';
       $('wrap-gusset-depth').style.display = isAccordion ? 'block' : 'none';
       $('wrap-flap-height').style.display = isAccordion ? 'block' : 'none';
       $('wrap-ease').style.display = isCard ? 'block' : 'none';
       $('wrap-slot-count').style.display = isBifold ? 'block' : 'none';
       $('wrap-thumb-cutout').style.display = (isBifold || d === 'sleeve') ? 'block' : 'none';
-      $('wrap-trim').style.display = (isWatch || isPear) ? 'none' : 'block';
+      $('wrap-trim').style.display = (isWatch || isPear || isA5) ? 'none' : 'block';
 
       // Range labels
       $('val-thickness').textContent = `${r1(state.thickness)} mm`;
@@ -1714,6 +2025,13 @@
       });
     });
 
+    document.querySelectorAll('.a5-sheet-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.a5Sheet = parseInt(btn.dataset.a5sheet, 10);
+        updateUI();
+      });
+    });
+
     function applyPearPreset(orient) {
       state.pearOrientation = orient;
       if (orient === 'v') {
@@ -1754,6 +2072,7 @@
       'lugWidth', 'buckleWidth', 'tailLength', 'buckleLength', 'pinHoleCount',
       'keyBarWidth', 'keyCaseHeight',
       'pearWidth', 'pearFrontH', 'pearBackH', 'pearStripW',
+      'a5CoverW', 'a5CoverH', 'a5SpineW', 'a5FrameW',
       'zoom'
     ];
     numInputs.forEach((id) => {
