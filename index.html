@@ -321,6 +321,10 @@
               <div class="text-xs font-semibold">斜挎包</div>
               <div class="text-xs text-[var(--muted-foreground)] mt-0.5">围边条+袋盖/拉链</div>
             </button>
+            <button data-design="circlebag" type="button" class="design-btn text-left p-2.5 rounded-lg border transition cursor-pointer">
+              <div class="text-xs font-semibold">圆形包</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">圆片+围边+拉链段</div>
+            </button>
           </div>
         </section>
 
@@ -700,6 +704,43 @@
             <div class="text-xs text-[var(--muted-foreground)]">围边条长 = 2×高 + 宽；斜挎垂距参考 ≥550mm</div>
           </div>
 
+          <div id="group-circle-dims" class="space-y-2.5" style="display:none;">
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">成品直径 Ø</span>
+              <input id="circleDia" type="number" step="5" min="140" max="280" value="200"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">袋深 (围边成品宽)</span>
+              <input id="circleDepth" type="number" step="5" min="35" max="100" value="60"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">肩带总长</span>
+              <input id="circleStrapLen" type="number" step="10" min="700" max="1500" value="1100"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">肩带宽度</span>
+              <input id="circleStrapW" type="number" step="1" min="12" max="35" value="20"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">内贴袋</span>
+              <select id="circlePocket" class="w-full px-2 py-1.5 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+                <option value="yes" selected>加内贴袋</option>
+                <option value="no">不要</option>
+              </select>
+            </label>
+          </div>
+            <div class="text-xs text-[var(--muted-foreground)]">原创参数化版型；围边长按缝线圆周 π×(Ø−2×边距) 计算，拉链段占圆周 42%（顶部），缝线边距/斩距在下方工艺区调整</div>
+          </div>
+
           <div class="space-y-1">
             <div class="flex items-center justify-between text-xs">
               <span class="text-[var(--muted-foreground)]">皮革厚度 (T)</span>
@@ -962,6 +1003,7 @@
       clutchW: 260, clutchH: 170, clutchD: 30, clutchFlapH: 115, clutchCards: 'yes',
       crossW: 240, crossH: 175, crossD: 65, crossFlapH: 130, crossStrapLen: 1150, crossStrapW: 20,
       crossClosure: 'flap', crossPocket: 'yes',
+      circleDia: 200, circleDepth: 60, circleStrapLen: 1100, circleStrapW: 20, circlePocket: 'yes',
       // View / output
       mode: 'complete',
       showHoles: true,
@@ -1526,6 +1568,143 @@
             '贴缝于后片内侧，袋口先折边车线'));
         }
         finishedText = `${r1(W)} × ${r1(H)} × ${r1(D)} mm (斜挎)`;
+      } else if (state.design === 'circlebag') {
+        // Original parametric circle bag (canteen silhouette): two round
+        // panels joined by a lower gusset and a zipper gusset section.
+        // Diameter is the panel cut diameter (finished outer diameter);
+        // gusset cut width = depth + 2*sa, stitch lines inset sa from each
+        // long edge, so finished depth sits between the stitch lines.
+        // Gusset lengths follow the panel stitch circumference
+        // pi*(D-2*sa): zipper section 42% (top arc), lower gusset 58%,
+        // each end +10mm join allowance. Not traced from any existing pattern.
+        const D = state.circleDia, depth = state.circleDepth;
+        const END_ALLOW = 10, ZIP_FRAC = 0.42;
+        const stitchCirc = Math.PI * (D - 2 * sa);
+        const gussetW = depth + 2 * sa;
+        const lowerLen = (1 - ZIP_FRAC) * stitchCirc + 2 * END_ALLOW;
+        const zipLen = ZIP_FRAC * stitchCirc + 2 * END_ALLOW;
+        const zipStripW = depth / 2 + sa + 6; // half depth + margin + zipper tape allowance
+
+        const panelSpec = (id, name) => ({
+          w: D, h: D,
+          make: (x, y) => ({
+            id, name, qty: 1, x, y, w: D, h: D,
+            thickness: `${r1(T)} mm`,
+            note: `圆形主片 Ø${r1(D)}mm；斩位为距裁边 ${r1(sa)}mm 的同心圆，缝线圆周 ${r1(stitchCirc)}mm`,
+            path: circlePath(x + D / 2, y + D / 2, D / 2),
+            trimPath: null,
+            stitch: stitchCircle(x + D / 2, y + D / 2, D / 2 - sa, pitch),
+            hardware: [{ type: 'circle', cx: x + D / 2, cy: y + D / 2, r: 1.5, label: '中心' }],
+          }),
+        });
+        specs.push(panelSpec('A', '前片 (Front Panel)'));
+        specs.push(panelSpec('B', '后片 (Back Panel)'));
+
+        const stripSpec = (id, name, qty, len, wid, note) => ({
+          w: len, h: wid,
+          make: (x, y) => ({
+            id, name, qty, x, y, w: len, h: wid,
+            thickness: `${r1(T)} mm`, note,
+            path: roundedRectPath(x, y, len, wid, 2),
+            trimPath: null,
+            stitch: stitchSegments([
+              [x + END_ALLOW, y + sa, x + len - END_ALLOW, y + sa],
+              [x + END_ALLOW, y + wid - sa, x + len - END_ALLOW, y + wid - sa],
+            ], pitch),
+            foldLines: [
+              { x1: x + END_ALLOW, y1: y, x2: x + END_ALLOW, y2: y + wid, label: '接缝位' },
+              { x1: x + len - END_ALLOW, y1: y, x2: x + len - END_ALLOW, y2: y + wid, label: '接缝位' },
+            ],
+          }),
+        });
+        specs.push(stripSpec('C', '下围边条 (Lower Gusset)', 1, lowerLen, gussetW,
+          `下围边（缝线圆周 58%）；两端各含 ${END_ALLOW}mm 接缝余量，虚线为接缝位，夹入 D 环固定片`));
+        specs.push(stripSpec('D', '拉链围边条 (Zipper Gusset Strip)', 2, zipLen, zipStripW,
+          '拉链段（缝线圆周 42%，顶部）；上长边车拉链布带，下长边与主片缝合，合拉链后核对两片外缘'));
+
+        if (state.circlePocket === 'yes') {
+          const pw = Math.round(D * 0.62), ph = Math.round(D * 0.46), pr = 12;
+          specs.push({
+            w: pw, h: ph,
+            make: (x, y) => {
+              // U-shaped stitch (opening edge excluded), rounded bottom corners
+              const u = [[x + sa, y + 2], [x + sa, y + ph - sa - pr]];
+              for (let i = 1; i < 6; i++) {
+                const a = Math.PI - (Math.PI / 2) * (i / 6);
+                u.push([x + sa + pr + pr * Math.cos(a), y + ph - sa - pr + pr * Math.sin(a)]);
+              }
+              u.push([x + pw - sa - pr, y + ph - sa]);
+              for (let i = 1; i < 6; i++) {
+                const a = Math.PI / 2 - (Math.PI / 2) * (i / 6);
+                u.push([x + pw - sa - pr + pr * Math.cos(a), y + ph - sa - pr + pr * Math.sin(a)]);
+              }
+              u.push([x + pw - sa, y + 2]);
+              let total = 0; const segLens = [];
+              for (let i = 1; i < u.length; i++) {
+                const l = Math.hypot(u[i][0] - u[i - 1][0], u[i][1] - u[i - 1][1]);
+                segLens.push(l); total += l;
+              }
+              const n = Math.max(2, Math.round(total / pitch));
+              const pts = [];
+              for (let k = 0; k <= n; k++) {
+                let dd = total * k / n, i = 0;
+                while (i < segLens.length - 1 && dd > segLens[i]) { dd -= segLens[i]; i++; }
+                const t = segLens[i] ? dd / segLens[i] : 0;
+                pts.push({ x: u[i][0] + (u[i + 1][0] - u[i][0]) * t, y: u[i][1] + (u[i + 1][1] - u[i][1]) * t });
+              }
+              return {
+                id: 'E', name: '内贴袋 (Inner Pocket)', qty: 1, x, y, w: pw, h: ph,
+                thickness: `${r1(Math.max(0.7, T * 0.7))} mm`,
+                note: '贴缝于后片内侧；上边为袋口不设斩位，其余三边 U 形斩位',
+                path: roundedRectPath(x, y, pw, ph, pr),
+                trimPath: null,
+                stitch: {
+                  pts, len: total, avgPitch: total / n,
+                  d: 'M ' + u.map((q) => `${r2(q[0])} ${r2(q[1])}`).join(' L '),
+                },
+                foldLines: [{ x1: x, y1: y + 2, x2: x + pw, y2: y + 2, label: '袋口' }],
+              };
+            },
+          });
+        }
+
+        const sL = state.circleStrapLen, sW = state.circleStrapW, tipR = sW / 2;
+        specs.push({
+          w: sL, h: sW,
+          make: (x, y) => {
+            const hardware = [];
+            for (let i = 0; i < 5; i++) {
+              hardware.push({ type: 'circle', cx: x + sL - 30 - i * 25, cy: y + sW / 2, r: 1.6, label: i === 0 ? '调节孔' : '' });
+            }
+            return {
+              id: 'F', name: '肩带 (Strap)', qty: 1, x, y, w: sL, h: sW,
+              thickness: `${r1(T)} mm`,
+              note: `一端圆头，5 个调节孔距 25mm；斜挎垂距约 ${Math.round(sL / 2 - 70)}mm（视扣具而定）`,
+              path: `M ${r2(x)} ${r2(y)} L ${r2(x + sL - tipR)} ${r2(y)} A ${r2(tipR)} ${r2(tipR)} 0 0 1 ${r2(x + sL - tipR)} ${r2(y + sW)} L ${r2(x)} ${r2(y + sW)} Z`,
+              trimPath: null,
+              stitch: stitchSegments([
+                [x + 2, y + sa, x + sL - tipR, y + sa],
+                [x + 2, y + sW - sa, x + sL - tipR, y + sW - sa],
+              ], pitch),
+              hardware,
+            };
+          },
+        });
+
+        const tabW = sW + 4, tabL = 72;
+        specs.push({
+          w: tabL, h: tabW,
+          make: (x, y) => ({
+            id: 'G', name: 'D环固定片 (D-Ring Tab)', qty: 2, x, y, w: tabL, h: tabW,
+            thickness: `${r1(T)} mm`,
+            note: '中线对摺包住 D 环，夹入围边两端接缝；矩形斩位直边为单一直线',
+            path: roundedRectPath(x, y, tabL, tabW, 4),
+            trimPath: null,
+            stitch: stitchSides(x, y, tabL, tabW, Math.min(sa, 3.5), pitch, ['top', 'right', 'bottom', 'left']),
+            foldLines: [{ x1: x + tabL / 2, y1: y, x2: x + tabL / 2, y2: y + tabW, label: '对摺线' }],
+          }),
+        });
+        finishedText = `Ø${r1(D)} × ${r1(depth)} mm (圆形包)`;
       }
 
       const packed = packBagParts(specs);
@@ -2534,7 +2713,7 @@
           sheetH: 297.011,
           foldExtra: 0,
         };
-      } else if (['tote', 'bucket', 'clutch', 'crossbody'].includes(state.design)) {
+      } else if (['tote', 'bucket', 'clutch', 'crossbody', 'circlebag'].includes(state.design)) {
         return buildBagGeometry(T, m, R, pitch, trim);
       }
     }
@@ -2556,7 +2735,8 @@
         tote: '托特包 Tote Bag',
         bucket: '水桶包 Bucket Bag',
         clutch: '信封手拿包 Envelope Clutch',
-        crossbody: '斜挎包 Crossbody Bag'
+        crossbody: '斜挎包 Crossbody Bag',
+        circlebag: '圆形包 Circle Bag'
       };
 
       let out = [];
@@ -2743,7 +2923,7 @@
       const isKey = d === 'keycase';
       const isPear = d === 'pearpouch';
       const isA5 = d === 'a5binder';
-      const isBag = ['tote', 'bucket', 'clutch', 'crossbody'].includes(d);
+      const isBag = ['tote', 'bucket', 'clutch', 'crossbody', 'circlebag'].includes(d);
 
       $('group-card-dims').style.display = isCard ? 'grid' : 'none';
       $('group-watch-dims').style.display = isWatch ? 'block' : 'none';
@@ -2754,6 +2934,7 @@
       $('group-bucket-dims').style.display = d === 'bucket' ? 'block' : 'none';
       $('group-clutch-dims').style.display = d === 'clutch' ? 'block' : 'none';
       $('group-cross-dims').style.display = d === 'crossbody' ? 'block' : 'none';
+      $('group-circle-dims').style.display = d === 'circlebag' ? 'block' : 'none';
       $('wrap-fold-factor').style.display = (isBifold || isKey) ? 'block' : 'none';
       $('wrap-gusset-depth').style.display = isAccordion ? 'block' : 'none';
       $('wrap-flap-height').style.display = isAccordion ? 'block' : 'none';
@@ -2896,6 +3077,7 @@
       'bucketDia', 'bucketH', 'bucketChannelH', 'bucketStrapLen', 'bucketStrapW',
       'clutchW', 'clutchH', 'clutchD', 'clutchFlapH',
       'crossW', 'crossH', 'crossD', 'crossFlapH', 'crossStrapLen', 'crossStrapW',
+      'circleDia', 'circleDepth', 'circleStrapLen', 'circleStrapW',
       'zoom'
     ];
     numInputs.forEach((id) => {
@@ -2918,7 +3100,7 @@
       updateUI();
     });
 
-    ['totePocket', 'clutchCards', 'crossClosure', 'crossPocket'].forEach((id) => {
+    ['totePocket', 'clutchCards', 'crossClosure', 'crossPocket', 'circlePocket'].forEach((id) => {
       $(id).addEventListener('change', (e) => {
         state[id] = e.target.value;
         updateUI();
@@ -2943,7 +3125,7 @@
       });
       $('thumbCutout').value = DEFAULTS.thumbCutout;
       $('strapTip').value = DEFAULTS.strapTip;
-      ['totePocket', 'clutchCards', 'crossClosure', 'crossPocket'].forEach((id) => {
+      ['totePocket', 'clutchCards', 'crossClosure', 'crossPocket', 'circlePocket'].forEach((id) => {
         $(id).value = DEFAULTS[id];
       });
       $('a5Margin').value = DEFAULTS.a5Margin.toFixed(1);
