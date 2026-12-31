@@ -1,0 +1,1847 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>手工皮具参数化版型工坊</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --card: #ffffff;
+      --foreground: #0f172a;
+      --muted-foreground: #64748b;
+      --border: #e2e8f0;
+      --primary: #1d4ed8;
+      --primary-foreground: #ffffff;
+      --secondary: #f1f5f9;
+      --link: #2563eb;
+      --success: #16a34a;
+      --warning: #d97706;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0b1120;
+        --card: #111827;
+        --foreground: #f1f5f9;
+        --muted-foreground: #94a3b8;
+        --border: #1e293b;
+        --primary: #3b82f6;
+        --primary-foreground: #ffffff;
+        --secondary: #1e293b;
+        --link: #60a5fa;
+        --success: #22c55e;
+        --warning: #f59e0b;
+      }
+    }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; color: #000 !important; margin: 0 !important; padding: 0 !important; }
+      .print-area { border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
+      .print-svg-wrap { overflow: visible !important; padding: 0 !important; border: none !important; background: transparent !important; }
+      .print-svg-wrap svg { width: 210mm !important; height: 297mm !important; max-width: none !important; }
+    }
+    input[type="range"] { height: 6px; border-radius: 999px; }
+    .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-[1440px] mx-auto px-4 py-4 sm:px-6 sm:py-5 space-y-4">
+    <!-- Header -->
+    <header class="no-print flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-bold">L</span>
+          <h1 class="text-lg sm:text-xl font-semibold tracking-tight truncate">手工皮具参数化版型工坊</h1>
+          <span class="hidden sm:inline-block text-xs px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)]">参考 FreeSewing</span>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] mt-1">
+          选择版型 → 输入尺寸与皮厚 → 自动计算折弯补偿、斩孔与余量 → 导出 1:1 实寸 SVG
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-export-json" type="button" class="text-xs px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer">
+          导出参数 JSON
+        </button>
+        <button id="btn-copy-svg" type="button" class="text-xs px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer">
+          复制 SVG
+        </button>
+        <button id="btn-print" type="button" class="text-xs px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer">
+          打印 A4 (1:1)
+        </button>
+        <button id="btn-download-svg" type="button" class="text-xs px-3.5 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium hover:opacity-90 transition cursor-pointer">
+          下载 1:1 SVG
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <!-- Left Controls Panel -->
+      <aside class="no-print lg:col-span-4 xl:col-span-3 space-y-3">
+        <!-- Step 1: Design Selector -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">1. 选择版型 (Design)</h2>
+            <button id="btn-reset" type="button" class="text-xs text-[var(--link)] hover:underline cursor-pointer">重置默认</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2" id="design-tabs">
+            <button data-design="bifold" type="button" class="design-btn text-left p-2.5 rounded-lg border transition cursor-pointer">
+              <div class="text-xs font-semibold">对折短夹</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">折弯补偿+T卡槽</div>
+            </button>
+            <button data-design="sleeve" type="button" class="design-btn text-left p-2.5 rounded-lg border transition cursor-pointer">
+              <div class="text-xs font-semibold">极简卡包</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">前后主片+拇指槽</div>
+            </button>
+            <button data-design="accordion" type="button" class="design-btn text-left p-2.5 rounded-lg border transition cursor-pointer">
+              <div class="text-xs font-semibold">风琴卡包</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">翻盖+风琴褶+扣位</div>
+            </button>
+            <button data-design="watchstrap" type="button" class="design-btn text-left p-2.5 rounded-lg border transition cursor-pointer">
+              <div class="text-xs font-semibold">手工表带</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">锥形收窄+针孔+游环</div>
+            </button>
+            <button data-design="keycase" type="button" class="design-btn text-left p-2.5 rounded-lg border transition cursor-pointer">
+              <div class="text-xs font-semibold">三折钥匙包</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">双折+排扣+对扣</div>
+            </button>
+            <button data-design="pearpouch" type="button" class="design-btn text-left p-2.5 rounded-lg border transition cursor-pointer">
+              <div class="text-xs font-semibold">梨形围边包</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">你的图纸 · 竖/横款</div>
+            </button>
+          </div>
+        </section>
+
+        <!-- Step 2: Measurements -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-3">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">2. 核心尺寸 (mm)</h2>
+
+          <!-- Card-based inputs -->
+          <div id="group-card-dims" class="grid grid-cols-2 gap-2.5">
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">卡片宽度</span>
+              <input id="cardWidth" type="number" step="0.2" min="50" max="120" value="85.6"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">卡片高度</span>
+              <input id="cardHeight" type="number" step="0.2" min="35" max="90" value="54.0"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+          </div>
+
+          <!-- Watch strap inputs -->
+          <div id="group-watch-dims" class="space-y-2.5" style="display:none;">
+            <div class="grid grid-cols-2 gap-2.5">
+              <label class="block space-y-1">
+                <span class="text-xs text-[var(--muted-foreground)]">表耳宽 (Lug)</span>
+                <input id="lugWidth" type="number" step="1" min="14" max="26" value="20"
+                  class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+              </label>
+              <label class="block space-y-1">
+                <span class="text-xs text-[var(--muted-foreground)]">表扣宽 (Buckle)</span>
+                <input id="buckleWidth" type="number" step="1" min="12" max="24" value="18"
+                  class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+              </label>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <label class="block space-y-1">
+                <span class="text-xs text-[var(--muted-foreground)]">长带长 (Tail)</span>
+                <input id="tailLength" type="number" step="5" min="90" max="145" value="115"
+                  class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+              </label>
+              <label class="block space-y-1">
+                <span class="text-xs text-[var(--muted-foreground)]">短带长 (Buckle)</span>
+                <input id="buckleLength" type="number" step="5" min="55" max="95" value="75"
+                  class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+              </label>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <label class="block space-y-1">
+                <span class="text-xs text-[var(--muted-foreground)]">孔数</span>
+                <select id="pinHoleCount" class="w-full px-2 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+                  <option value="5">5 孔</option>
+                  <option value="6" selected>6 孔</option>
+                  <option value="7">7 孔</option>
+                </select>
+              </label>
+              <label class="block space-y-1">
+                <span class="text-xs text-[var(--muted-foreground)]">表尾尖型</span>
+                <select id="strapTip" class="w-full px-2 py-1.5 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+                  <option value="pointed" selected>经典尖头</option>
+                  <option value="round">圆头</option>
+                  <option value="square">平头</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <!-- Keycase inputs -->
+          <div id="group-key-dims" class="grid grid-cols-2 gap-2.5" style="display:none;">
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">排扣宽度</span>
+              <input id="keyBarWidth" type="number" step="1" min="40" max="80" value="60"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">包体高度</span>
+              <input id="keyCaseHeight" type="number" step="2" min="80" max="130" value="105"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+          </div>
+
+          <!-- Pear gusset pouch inputs (digitized from uploaded A4 drawings) -->
+          <div id="group-pear-dims" class="space-y-2.5" style="display:none;">
+            <div class="grid grid-cols-2 gap-2">
+              <button id="pear-preset-v" type="button" class="pear-preset-btn py-1.5 px-2 text-xs rounded-md border font-medium transition cursor-pointer">
+                竖款 (82×95)
+              </button>
+              <button id="pear-preset-h" type="button" class="pear-preset-btn py-1.5 px-2 text-xs rounded-md border font-medium transition cursor-pointer">
+                横款 (120×76)
+              </button>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <label class="block space-y-1">
+                <span class="text-xs text-[var(--muted-foreground)]">前片肚宽</span>
+                <input id="pearWidth" type="number" step="0.5" min="60" max="145" value="81.6"
+                  class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+              </label>
+              <label class="block space-y-1">
+                <span class="text-xs text-[var(--muted-foreground)]">前片高度</span>
+                <input id="pearFrontH" type="number" step="0.5" min="55" max="125" value="95.0"
+                  class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+              </label>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <label class="block space-y-1">
+                <span class="text-xs text-[var(--muted-foreground)]">后片+翻盖总高</span>
+                <input id="pearBackH" type="number" step="0.5" min="100" max="175" value="152.0"
+                  class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+              </label>
+              <label class="block space-y-1">
+                <span class="text-xs text-[var(--muted-foreground)]">围边条宽 (包厚)</span>
+                <input id="pearStripW" type="number" step="0.2" min="8" max="28" value="12.2"
+                  class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+              </label>
+            </div>
+            <div class="text-xs text-[var(--muted-foreground)]">
+              围边条孔数自动对齐前/后片 U 型弧长（原图参考：61 孔）
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-[var(--muted-foreground)]">皮革厚度 (T)</span>
+              <span id="val-thickness" class="mono font-medium">1.4 mm</span>
+            </div>
+            <input id="thickness" type="range" min="0.8" max="2.6" step="0.1" value="1.4" class="w-full accent-[var(--primary)]" />
+          </div>
+
+          <div class="space-y-1" id="wrap-fold-factor">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-[var(--muted-foreground)]">对折补偿系数 (k × π × T)</span>
+              <span id="val-foldFactor" class="mono font-medium">1.5×</span>
+            </div>
+            <input id="foldFactor" type="range" min="1.0" max="3.0" step="0.1" value="1.5" class="w-full accent-[var(--primary)]" />
+            <div class="text-xs text-[var(--muted-foreground)]">
+              折弯额外加长：<span id="val-foldExtra" class="mono text-[var(--foreground)]">6.6 mm</span>
+            </div>
+          </div>
+
+          <div class="space-y-1" id="wrap-gusset-depth" style="display:none;">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-[var(--muted-foreground)]">风琴/内腔厚度</span>
+              <span id="val-gussetDepth" class="mono font-medium">18.0 mm</span>
+            </div>
+            <input id="gussetDepth" type="range" min="10" max="32" step="1" value="18" class="w-full accent-[var(--primary)]" />
+          </div>
+
+          <div class="space-y-1" id="wrap-flap-height" style="display:none;">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-[var(--muted-foreground)]">翻盖长度</span>
+              <span id="val-flapHeight" class="mono font-medium">42.0 mm</span>
+            </div>
+            <input id="flapHeight" type="range" min="28" max="60" step="1" value="42" class="w-full accent-[var(--primary)]" />
+          </div>
+
+          <div class="space-y-1" id="wrap-ease">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-[var(--muted-foreground)]">内容量 / 松量 (左右各)</span>
+              <span id="val-ease" class="mono font-medium">6.0 mm</span>
+            </div>
+            <input id="ease" type="range" min="3.0" max="12.0" step="0.5" value="6.0" class="w-full accent-[var(--primary)]" />
+          </div>
+        </section>
+
+        <!-- Step 3: Craft Options -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-3">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">3. 工艺与斩孔 (Options)</h2>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">斩距 (Pitch)</span>
+              <select id="stitchPitch" class="w-full px-2 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+                <option value="2.70">2.70 mm</option>
+                <option value="3.00">3.00 mm</option>
+                <option value="3.38">3.38 mm</option>
+                <option value="3.85" selected>3.85 mm</option>
+                <option value="4.00">4.00 mm</option>
+                <option value="5.00">5.00 mm</option>
+              </select>
+            </label>
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">缝线边距</span>
+              <input id="seamMargin" type="number" step="0.5" min="2.0" max="6.0" value="3.5"
+                class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-[var(--muted-foreground)]">圆角半径 (R)</span>
+              <span id="val-cornerRadius" class="mono font-medium">4.0 mm</span>
+            </div>
+            <input id="cornerRadius" type="range" min="0" max="12" step="0.5" value="4.0" class="w-full accent-[var(--primary)]" />
+          </div>
+
+          <div class="space-y-1" id="wrap-trim">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-[var(--muted-foreground)]">裁切修边余量 (Trim)</span>
+              <span id="val-trimAllowance" class="mono font-medium">0.0 mm</span>
+            </div>
+            <input id="trimAllowance" type="range" min="0" max="3.0" step="0.5" value="0" class="w-full accent-[var(--primary)]" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="block space-y-1" id="wrap-slot-count">
+              <span class="text-xs text-[var(--muted-foreground)]">每侧卡槽数</span>
+              <select id="slotCount" class="w-full px-2 py-1.5 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+                <option value="1">1 层</option>
+                <option value="2" selected>2 层</option>
+                <option value="3">3 层</option>
+              </select>
+            </label>
+            <label class="block space-y-1" id="wrap-thumb-cutout">
+              <span class="text-xs text-[var(--muted-foreground)]">拇指槽样式</span>
+              <select id="thumbCutout" class="w-full px-2 py-1.5 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+                <option value="arc" selected>弧形切口</option>
+                <option value="v">V 形切口</option>
+                <option value="none">无切口</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <!-- Step 4: Output Mode -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2.5">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">4. 输出模式</h2>
+          <div class="grid grid-cols-2 gap-2">
+            <button data-mode="complete" type="button" class="mode-btn py-1.5 px-2.5 text-xs rounded-md border font-medium transition cursor-pointer">
+              完整打印版
+            </button>
+            <button data-mode="laser" type="button" class="mode-btn py-1.5 px-2.5 text-xs rounded-md border font-medium transition cursor-pointer">
+              激光切割版
+            </button>
+          </div>
+          <div class="space-y-1.5 pt-1 text-xs">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input id="opt-holes" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>显示菱斩孔位</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input id="opt-dims" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>显示尺寸标注与裁片信息</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input id="opt-a4" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>显示 A4 画幅边界 (210×297mm)</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input id="opt-cal" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>显示 50×50mm 打印校准框</span>
+            </label>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Right Preview & BOM -->
+      <main class="lg:col-span-8 xl:col-span-9 space-y-4 min-w-0">
+        <!-- Metrics Bar -->
+        <div class="no-print grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+            <div class="text-xs text-[var(--muted-foreground)]">成品闭合尺寸</div>
+            <div id="stat-finished" class="text-sm font-semibold mono mt-0.5">—</div>
+          </div>
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+            <div class="text-xs text-[var(--muted-foreground)]">裁片数量</div>
+            <div id="stat-parts" class="text-sm font-semibold mono mt-0.5">—</div>
+          </div>
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+            <div class="text-xs text-[var(--muted-foreground)]">总斩孔数 / 实配斩距</div>
+            <div id="stat-holes" class="text-sm font-semibold mono mt-0.5">—</div>
+          </div>
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3">
+            <div class="text-xs text-[var(--muted-foreground)]">估算蜡线用量</div>
+            <div id="stat-thread" class="text-sm font-semibold mono mt-0.5">—</div>
+          </div>
+        </div>
+
+        <!-- SVG Canvas Card -->
+        <div class="print-area bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+          <div class="no-print flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-[var(--border)] text-xs">
+            <div class="flex flex-wrap items-center gap-3 text-[var(--muted-foreground)]">
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-3 h-0.5 bg-[var(--foreground)] inline-block"></span> 裁切线 (Cut)
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-3 border-t border-dashed border-[var(--primary)] inline-block"></span> 缝线/斩线 (Stitch)
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-[var(--primary)] inline-block"></span> 斩孔 (Punch)
+              </span>
+              <span class="inline-flex items-center gap-1.5">
+                <span class="w-3 border-t border-dashed border-[var(--warning)] inline-block"></span> 折线/削薄区
+              </span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-[var(--muted-foreground)]">视图缩放</span>
+              <input id="zoom" type="range" min="0.5" max="1.6" step="0.05" value="1" class="w-20 accent-[var(--primary)]" />
+              <span id="val-zoom" class="mono w-10 text-right">100%</span>
+            </div>
+          </div>
+
+          <div class="print-svg-wrap p-3 sm:p-4 overflow-x-auto bg-[var(--background)]">
+            <div id="svg-host" class="mx-auto flex justify-center"></div>
+          </div>
+        </div>
+
+        <!-- Part List / Cut Schedule -->
+        <section class="no-print bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+          <div class="px-4 py-2.5 border-b border-[var(--border)] flex items-center justify-between">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">裁片清单 (Cut List)</h2>
+            <span id="toast" class="text-xs text-[var(--success)] opacity-0 transition-opacity">已复制</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead>
+                <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                  <th class="py-2 px-4 font-medium">编号</th>
+                  <th class="py-2 px-4 font-medium">裁片名称</th>
+                  <th class="py-2 px-4 font-medium">数量</th>
+                  <th class="py-2 px-4 font-medium">展开尺寸 (W × H)</th>
+                  <th class="py-2 px-4 font-medium">建议皮厚</th>
+                  <th class="py-2 px-4 font-medium">工艺备注</th>
+                </tr>
+              </thead>
+              <tbody id="cut-list-body" class="divide-y divide-[var(--border)]"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULTS = {
+      design: 'bifold',
+      cardWidth: 85.6,
+      cardHeight: 54.0,
+      thickness: 1.4,
+      foldFactor: 1.5,
+      ease: 6.0,
+      stitchPitch: 3.85,
+      seamMargin: 3.5,
+      cornerRadius: 4.0,
+      trimAllowance: 0.0,
+      slotCount: 2,
+      thumbCutout: 'arc',
+      // Accordion card case
+      gussetDepth: 18,
+      flapHeight: 42,
+      // Watch strap
+      lugWidth: 20,
+      buckleWidth: 18,
+      tailLength: 115,
+      buckleLength: 75,
+      pinHoleCount: 6,
+      strapTip: 'pointed',
+      // Key organizer
+      keyBarWidth: 60,
+      keyCaseHeight: 105,
+      // Pear gusset pouch (measured from user's A4 drawings)
+      pearOrientation: 'v',
+      pearWidth: 81.6,
+      pearFrontH: 95.0,
+      pearBackH: 152.0,
+      pearStripW: 12.2,
+      // View / output
+      mode: 'complete',
+      showHoles: true,
+      showDims: true,
+      showA4: true,
+      showCal: true,
+      zoom: 1.0,
+    };
+
+    const state = { ...DEFAULTS };
+
+    const $ = (id) => document.getElementById(id);
+
+    function r1(n) { return Math.round(n * 10) / 10; }
+    function r2(n) { return Math.round(n * 100) / 100; }
+
+    function roundedRectPath(x, y, w, h, r) {
+      const cr = Math.max(0, Math.min(r, w / 2, h / 2));
+      if (cr === 0) {
+        return `M ${r2(x)} ${r2(y)} L ${r2(x + w)} ${r2(y)} L ${r2(x + w)} ${r2(y + h)} L ${r2(x)} ${r2(y + h)} Z`;
+      }
+      return [
+        `M ${r2(x + cr)} ${r2(y)}`,
+        `L ${r2(x + w - cr)} ${r2(y)}`,
+        `A ${r2(cr)} ${r2(cr)} 0 0 1 ${r2(x + w)} ${r2(y + cr)}`,
+        `L ${r2(x + w)} ${r2(y + h - cr)}`,
+        `A ${r2(cr)} ${r2(cr)} 0 0 1 ${r2(x + w - cr)} ${r2(y + h)}`,
+        `L ${r2(x + cr)} ${r2(y + h)}`,
+        `A ${r2(cr)} ${r2(cr)} 0 0 1 ${r2(x)} ${r2(y + h - cr)}`,
+        `L ${r2(x)} ${r2(y + cr)}`,
+        `A ${r2(cr)} ${r2(cr)} 0 0 1 ${r2(x + cr)} ${r2(y)}`,
+        `Z`
+      ].join(' ');
+    }
+
+    // Outer path with optional top thumb cutout (arc or V)
+    function cutoutTopRectPath(x, y, w, h, r, cutoutType, cutW = 28, cutD = 9) {
+      const cr = Math.max(0, Math.min(r, w / 2, h / 2));
+      const cx = x + w / 2;
+      const cw = Math.min(cutW, w - 2 * cr - 10);
+      const cd = Math.min(cutD, h * 0.35);
+
+      if (cutoutType === 'none' || cw < 6) {
+        return roundedRectPath(x, y, w, h, cr);
+      }
+
+      let topCut = '';
+      if (cutoutType === 'arc') {
+        const hw = cw / 2;
+        topCut = `L ${r2(cx - hw)} ${r2(y)} Q ${r2(cx)} ${r2(y + cd * 1.65)} ${r2(cx + hw)} ${r2(y)} `;
+      } else if (cutoutType === 'v') {
+        const hw = cw / 2;
+        topCut = `L ${r2(cx - hw)} ${r2(y)} L ${r2(cx)} ${r2(y + cd)} L ${r2(cx + hw)} ${r2(y)} `;
+      }
+
+      return [
+        `M ${r2(x + cr)} ${r2(y)}`,
+        topCut,
+        `L ${r2(x + w - cr)} ${r2(y)}`,
+        `A ${r2(cr)} ${r2(cr)} 0 0 1 ${r2(x + w)} ${r2(y + cr)}`,
+        `L ${r2(x + w)} ${r2(y + h - cr)}`,
+        `A ${r2(cr)} ${r2(cr)} 0 0 1 ${r2(x + w - cr)} ${r2(y + h)}`,
+        `L ${r2(x + cr)} ${r2(y + h)}`,
+        `A ${r2(cr)} ${r2(cr)} 0 0 1 ${r2(x)} ${r2(y + h - cr)}`,
+        `L ${r2(x)} ${r2(y + cr)}`,
+        `A ${r2(cr)} ${r2(cr)} 0 0 1 ${r2(x + cr)} ${r2(y)}`,
+        `Z`
+      ].join(' ');
+    }
+
+    // Distribute stitch holes along a line segment, guaranteeing exact corner hits
+    function sampleLine(x1, y1, x2, y2, pitch, includeEnd = true) {
+      const len = Math.hypot(x2 - x1, y2 - y1);
+      if (len < 0.5) return { pts: [], pitch: pitch, len };
+      const steps = Math.max(1, Math.round(len / pitch));
+      const actualPitch = len / steps;
+      const pts = [];
+      const limit = includeEnd ? steps : steps - 1;
+      for (let i = 0; i <= limit; i++) {
+        const t = i / steps;
+        pts.push({ x: x1 + (x2 - x1) * t, y: y1 + (y2 - y1) * t });
+      }
+      return { pts, pitch: actualPitch, len };
+    }
+
+    function uStitchPath(x, y, w, h, m) {
+      const sx = x + m, sy = y + m, sw = w - 2 * m, sh = h - 2 * m;
+      return `M ${r2(sx)} ${r2(sy)} L ${r2(sx)} ${r2(sy + sh)} L ${r2(sx + sw)} ${r2(sy + sh)} L ${r2(sx + sw)} ${r2(sy)}`;
+    }
+
+    function rectStitchHoles(x, y, w, h, m, pitch) {
+      const x1 = x + m, y1 = y + m, x2 = x + w - m, y2 = y + h - m;
+      const sTop = sampleLine(x1, y1, x2, y1, pitch, false);
+      const sRight = sampleLine(x2, y1, x2, y2, pitch, false);
+      const sBot = sampleLine(x2, y2, x1, y2, pitch, false);
+      const sLeft = sampleLine(x1, y2, x1, y1, pitch, false);
+      const pts = [...sTop.pts, ...sRight.pts, ...sBot.pts, ...sLeft.pts];
+      const totalLen = sTop.len + sRight.len + sBot.len + sLeft.len;
+      return {
+        pts,
+        len: totalLen,
+        avgPitch: totalLen / Math.max(1, pts.length),
+        d: `M ${r2(x1)} ${r2(y1)} L ${r2(x2)} ${r2(y1)} L ${r2(x2)} ${r2(y2)} L ${r2(x1)} ${r2(y2)} Z`
+      };
+    }
+
+    function uStitchHoles(x, y, w, h, m, pitch) {
+      const x1 = x + m, y1 = y + m, x2 = x + w - m, y2 = y + h - m;
+      const sLeft = sampleLine(x1, y1, x1, y2, pitch, false);
+      const sBot = sampleLine(x1, y2, x2, y2, pitch, false);
+      const sRight = sampleLine(x2, y2, x2, y1, pitch, true);
+      const pts = [...sLeft.pts, ...sBot.pts, ...sRight.pts];
+      const totalLen = sLeft.len + sBot.len + sRight.len;
+      return {
+        pts,
+        len: totalLen,
+        avgPitch: totalLen / Math.max(1, Math.max(1, pts.length - 1)),
+        d: uStitchPath(x, y, w, h, m)
+      };
+    }
+
+    function dimLineH(x1, x2, y, label, color) {
+      const mid = (x1 + x2) / 2;
+      return `
+        <g class="dim-annot" stroke="${color}" fill="${color}" stroke-width="0.25">
+          <line x1="${r2(x1)}" y1="${r2(y)}" x2="${r2(x2)}" y2="${r2(y)}" />
+          <line x1="${r2(x1)}" y1="${r2(y - 2)}" x2="${r2(x1)}" y2="${r2(y + 2)}" />
+          <line x1="${r2(x2)}" y1="${r2(y - 2)}" x2="${r2(x2)}" y2="${r2(y + 2)}" />
+          <text x="${r2(mid)}" y="${r2(y - 1.4)}" text-anchor="middle" stroke="none" font-size="3.4" font-family="ui-monospace, monospace">${label}</text>
+        </g>`;
+    }
+
+    function dimLineV(y1, y2, x, label, color) {
+      const mid = (y1 + y2) / 2;
+      return `
+        <g class="dim-annot" stroke="${color}" fill="${color}" stroke-width="0.25">
+          <line x1="${r2(x)}" y1="${r2(y1)}" x2="${r2(x)}" y2="${r2(y2)}" />
+          <line x1="${r2(x - 2)}" y1="${r2(y1)}" x2="${r2(x + 2)}" y2="${r2(y1)}" />
+          <line x1="${r2(x - 2)}" y1="${r2(y2)}" x2="${r2(x + 2)}" y2="${r2(y2)}" />
+          <text x="${r2(x + 1.8)}" y="${r2(mid)}" dominant-baseline="middle" text-anchor="start" stroke="none" font-size="3.4" font-family="ui-monospace, monospace" transform="rotate(90 ${r2(x + 1.8)} ${r2(mid)})">${label}</text>
+        </g>`;
+    }
+
+    function getColors(isLaser) {
+      const cs = getComputedStyle(document.documentElement);
+      const fg = cs.getPropertyValue('--foreground').trim() || '#111827';
+      const muted = cs.getPropertyValue('--muted-foreground').trim() || '#6b7280';
+      const primary = cs.getPropertyValue('--primary').trim() || '#2563eb';
+      const warning = cs.getPropertyValue('--warning').trim() || '#d97706';
+      const border = cs.getPropertyValue('--border').trim() || '#d1d5db';
+      if (isLaser) {
+        return { cut: '#dc2626', stitch: 'none', punch: '#2563eb', fold: '#d97706', text: muted, border };
+      }
+      return { cut: fg, stitch: primary, punch: primary, fold: warning, text: muted, border };
+    }
+
+    function buildGeometry() {
+      const T = state.thickness;
+      const trim = state.trimAllowance;
+      const m = state.seamMargin;
+      const R = state.cornerRadius;
+      const pitch = state.stitchPitch;
+      const foldExtra = state.design === 'bifold' ? state.foldFactor * Math.PI * T : 0;
+
+      const parts = [];
+      let totalHoles = 0;
+      let totalSeamLen = 0;
+      let pitchSamples = [];
+
+      if (state.design === 'bifold') {
+        // Half inner panel holds a card horizontally (or vertically if desired); classic horizontal slot
+        const cardSlotH = state.cardHeight;
+        const slotGap = 11.5;
+        const halfW = state.cardWidth + 2 * state.ease + 2 * m + 2 * trim;
+        const innerH = Math.max(
+          state.cardHeight + 2 * state.ease + 14 + 2 * trim,
+          cardSlotH + (state.slotCount - 1) * slotGap + 18 + 2 * trim
+        );
+        const innerW = halfW * 2;
+        const outerW = innerW + foldExtra;
+        const outerH = innerH;
+
+        const innerPanelW = halfW;
+        const innerPanelH = innerH;
+
+        // Placement on A4 (210 x 297 mm)
+        const marginX = Math.max(8, (210 - outerW) / 2);
+
+        // Part A: Outer Shell
+        const yOuter = 20;
+        const outerStitch = rectStitchHoles(marginX + trim, yOuter + trim, outerW - 2 * trim, outerH - 2 * trim, m, pitch);
+        totalHoles += outerStitch.pts.length;
+        totalSeamLen += outerStitch.len;
+        pitchSamples.push(outerStitch.avgPitch);
+
+        parts.push({
+          id: 'A',
+          name: '外皮主体 (Outer)',
+          qty: 1,
+          x: marginX,
+          y: yOuter,
+          w: outerW,
+          h: outerH,
+          thickness: `${r1(T)}–${r1(T + 0.2)} mm`,
+          note: `已含对折补偿 +${r1(foldExtra)} mm${trim > 0 ? `，修边 +${r1(trim)}mm` : ''}`,
+          path: roundedRectPath(marginX, yOuter, outerW, outerH, R),
+          trimPath: trim > 0 ? roundedRectPath(marginX + trim, yOuter + trim, outerW - 2 * trim, outerH - 2 * trim, Math.max(0, R - trim)) : null,
+          stitch: outerStitch,
+          foldX: marginX + outerW / 2,
+          skiveEdges: ['bottom', 'top']
+        });
+
+        // Part B: Inner Back / Bill Divider
+        const yInner = yOuter + outerH + 22;
+        const xInner = Math.max(8, (210 - innerW) / 2);
+        const innerStitch = uStitchHoles(xInner + trim, yInner + trim, innerW - 2 * trim, innerH - 2 * trim, m, pitch);
+        parts.push({
+          id: 'B',
+          name: '内里 / 钞位背板',
+          qty: 1,
+          x: xInner,
+          y: yInner,
+          w: innerW,
+          h: innerH,
+          thickness: `${r1(Math.max(0.6, T * 0.65))} mm`,
+          note: '两侧与底部对齐外皮黏合，顶部留开口',
+          path: roundedRectPath(xInner, yInner, innerW, innerH, Math.max(0, R - 1)),
+          trimPath: null,
+          stitch: null,
+          foldX: xInner + innerW / 2,
+          skiveEdges: ['left', 'right', 'bottom']
+        });
+
+        // Part C: Card Pocket Base (left/right backing)
+        const ySlot = yInner + innerH + 22;
+        const slotW = halfW - 2 * trim;
+        const slotBaseH = Math.min(innerH - 8, state.cardHeight * 0.92 + 6);
+        const slotX1 = 16;
+
+        parts.push({
+          id: 'C',
+          name: '基础卡位片 (Base)',
+          qty: 2,
+          x: slotX1,
+          y: ySlot,
+          w: slotW,
+          h: slotBaseH,
+          thickness: `${r1(Math.max(0.5, T * 0.55))} mm`,
+          note: '左右各 1 片，下缘需削薄至 0.4mm',
+          path: cutoutTopRectPath(slotX1, ySlot, slotW, slotBaseH, Math.max(0, R - 1.5), state.thumbCutout, 26, 7),
+          trimPath: null,
+          stitch: null,
+          skiveEdges: ['bottom', 'left', 'right']
+        });
+
+        // Part D: T-Slot Card Layers (if slotCount >= 2)
+        if (state.slotCount >= 2) {
+          const tSlotH = Math.max(38, slotBaseH - 12);
+          const slotX2 = slotX1 + slotW + 14;
+          const drawX = slotX2 + slotW > 202 ? 16 : slotX2;
+          const drawY = slotX2 + slotW > 202 ? ySlot + slotBaseH + 14 : ySlot;
+          const tabW = slotW - 14;
+          const tabH = 12;
+          const tx = drawX;
+          const ty = drawY;
+          // Classic T-shape path for stacked leather card slots
+          const tPath = [
+            `M ${r2(tx)} ${r2(ty)}`,
+            `L ${r2(tx + slotW)} ${r2(ty)}`,
+            `L ${r2(tx + slotW)} ${r2(ty + tSlotH - tabH)}`,
+            `L ${r2(tx + (slotW + tabW) / 2)} ${r2(ty + tSlotH - tabH)}`,
+            `L ${r2(tx + (slotW + tabW) / 2)} ${r2(ty + tSlotH)}`,
+            `L ${r2(tx + (slotW - tabW) / 2)} ${r2(ty + tSlotH)}`,
+            `L ${r2(tx + (slotW - tabW) / 2)} ${r2(ty + tSlotH - tabH)}`,
+            `L ${r2(tx)} ${r2(ty + tSlotH - tabH)}`,
+            `Z`
+          ].join(' ');
+
+          parts.push({
+            id: 'D',
+            name: 'T 型叠层卡槽',
+            qty: (state.slotCount - 1) * 2,
+            x: tx,
+            y: ty,
+            w: slotW,
+            h: tSlotH,
+            thickness: `${r1(Math.max(0.5, T * 0.5))} mm`,
+            note: `每侧 ${state.slotCount - 1} 片，T 脚削薄防鼓包`,
+            path: tPath,
+            trimPath: null,
+            stitch: null,
+            skiveEdges: ['bottom']
+          });
+        }
+
+        const avgP = pitchSamples.length ? pitchSamples.reduce((a, b) => a + b, 0) / pitchSamples.length : pitch;
+        return {
+          parts,
+          finishedText: `${r1(halfW - 2 * trim)} × ${r1(innerH - 2 * trim)} mm (闭合)`,
+          totalHoles,
+          totalSeamLen,
+          avgPitch: avgP,
+          sheetW: 210,
+          sheetH: 297,
+          foldExtra,
+        };
+      } else if (state.design === 'sleeve') {
+        // Minimalist Card Sleeve
+        const bodyW = state.cardWidth + 2 * state.ease + 2 * m + 2 * trim;
+        const bodyH = state.cardHeight + state.ease + m + 8 + 2 * trim;
+        const frontH = bodyH - 8;
+        const x1 = Math.max(12, (210 - bodyW) / 2);
+        const y1 = 22;
+
+        const bodyStitch = uStitchHoles(x1 + trim, y1 + trim, bodyW - 2 * trim, bodyH - 2 * trim, m, pitch);
+        totalHoles += bodyStitch.pts.length;
+        totalSeamLen += bodyStitch.len;
+        pitchSamples.push(bodyStitch.avgPitch);
+
+        parts.push({
+          id: 'A',
+          name: '主背板 (Back)',
+          qty: 1,
+          x: x1,
+          y: y1,
+          w: bodyW,
+          h: bodyH,
+          thickness: `${r1(T)} mm`,
+          note: `U 型缝合，含圆角 R${r1(R)}mm`,
+          path: roundedRectPath(x1, y1, bodyW, bodyH, R),
+          trimPath: trim > 0 ? roundedRectPath(x1 + trim, y1 + trim, bodyW - 2 * trim, bodyH - 2 * trim, Math.max(0, R - trim)) : null,
+          stitch: bodyStitch,
+        });
+
+        const y2 = y1 + bodyH + 22;
+        const frontStitch = uStitchHoles(x1 + trim, y2 + trim, bodyW - 2 * trim, frontH - 2 * trim, m, pitch);
+        totalHoles += frontStitch.pts.length;
+        totalSeamLen += frontStitch.len;
+        pitchSamples.push(frontStitch.avgPitch);
+
+        parts.push({
+          id: 'B',
+          name: '前片 / 拇指槽 (Front)',
+          qty: 1,
+          x: x1,
+          y: y2,
+          w: bodyW,
+          h: frontH,
+          thickness: `${r1(T)} mm`,
+          note: '与背板下缘及两侧对齐打斩',
+          path: cutoutTopRectPath(x1, y2, bodyW, frontH, R, state.thumbCutout, 28, 10),
+          trimPath: null,
+          stitch: frontStitch,
+        });
+
+        const y3 = y2 + frontH + 22;
+        const pocketH = Math.round(frontH * 0.72);
+        parts.push({
+          id: 'C',
+          name: '附加外卡袋 (Pocket)',
+          qty: 1,
+          x: x1,
+          y: y3,
+          w: bodyW,
+          h: pocketH,
+          thickness: `${r1(Math.max(0.6, T * 0.75))} mm`,
+          note: '可选：叠缝在正面或背面增加卡位',
+          path: cutoutTopRectPath(x1, y3, bodyW, pocketH, R, state.thumbCutout, 24, 8),
+          trimPath: null,
+          stitch: null,
+        });
+
+        const avgP = pitchSamples.length ? pitchSamples.reduce((a, b) => a + b, 0) / pitchSamples.length : pitch;
+        return {
+          parts,
+          finishedText: `${r1(bodyW - 2 * trim)} × ${r1(bodyH - 2 * trim)} mm`,
+          totalHoles,
+          totalSeamLen,
+          avgPitch: avgP,
+          sheetW: 210,
+          sheetH: 297,
+          foldExtra: 0,
+        };
+      } else if (state.design === 'accordion') {
+        // Accordion / Gusset Card Case: single wrap body (front + bottom + back + top + flap) + 2 gussets
+        const gDepth = state.gussetDepth;
+        const flapH = state.flapHeight;
+        const bodyW = state.cardWidth + 2 * state.ease + 2 * m + 2 * trim;
+        const panelH = state.cardHeight + state.ease + 6 + trim;
+        const bend = Math.max(2, T * Math.PI * 0.65);
+        const totalH = flapH + gDepth + panelH + gDepth + panelH;
+        const x1 = Math.max(10, (210 - bodyW) / 2);
+        const y1 = Math.max(14, (297 - totalH) / 2);
+
+        const yTopFlap = y1;
+        const yTopSpine = yTopFlap + flapH;
+        const yBack = yTopSpine + gDepth;
+        const yBotSpine = yBack + panelH;
+        const yFront = yBotSpine + gDepth;
+
+        // Flap rounded bottom-ish (at top of unfolded pattern) with snap hole
+        const snapR = 1.6;
+        const flapSnapY = yTopFlap + 13;
+        const frontSnapY = yFront + flapH - 13;
+
+        // Stitch along left and right edges of front & back panels
+        const sLeftBack = sampleLine(x1 + m, yBack + 2, x1 + m, yBack + panelH - 2, pitch, true);
+        const sRightBack = sampleLine(x1 + bodyW - m, yBack + 2, x1 + bodyW - m, yBack + panelH - 2, pitch, true);
+        const sLeftFront = sampleLine(x1 + m, yFront + 2, x1 + m, yFront + panelH - 2, pitch, true);
+        const sRightFront = sampleLine(x1 + bodyW - m, yFront + 2, x1 + bodyW - m, yFront + panelH - 2, pitch, true);
+        const bodyPts = [...sLeftBack.pts, ...sRightBack.pts, ...sLeftFront.pts, ...sRightFront.pts];
+        const bodySeamLen = sLeftBack.len + sRightBack.len + sLeftFront.len + sRightFront.len;
+        totalHoles += bodyPts.length;
+        totalSeamLen += bodySeamLen;
+        pitchSamples.push(bodySeamLen / Math.max(1, bodyPts.length));
+
+        const bodyPath = roundedRectPath(x1, y1, bodyW, totalH, R + 2);
+        const bodyStitchD = [
+          `M ${r2(x1 + m)} ${r2(yBack + 2)} L ${r2(x1 + m)} ${r2(yBack + panelH - 2)}`,
+          `M ${r2(x1 + bodyW - m)} ${r2(yBack + 2)} L ${r2(x1 + bodyW - m)} ${r2(yBack + panelH - 2)}`,
+          `M ${r2(x1 + m)} ${r2(yFront + 2)} L ${r2(x1 + m)} ${r2(yFront + panelH - 2)}`,
+          `M ${r2(x1 + bodyW - m)} ${r2(yFront + 2)} L ${r2(x1 + bodyW - m)} ${r2(yFront + panelH - 2)}`
+        ].join(' ');
+
+        parts.push({
+          id: 'A',
+          name: '一体翻盖主身 (Wrap Body)',
+          qty: 1,
+          x: x1,
+          y: y1,
+          w: bodyW,
+          h: totalH,
+          thickness: `${r1(T)} mm`,
+          note: `含上下两处四合扣中心孔 (Ø3.2mm)，四道折线压痕`,
+          path: bodyPath,
+          trimPath: null,
+          stitch: { pts: bodyPts, d: bodyStitchD, len: bodySeamLen, avgPitch: bodySeamLen / Math.max(1, bodyPts.length) },
+          foldLines: [
+            { x1, y1: yTopSpine, x2: x1 + bodyW, y2: yTopSpine, label: '顶折' },
+            { x1, y1: yBack, x2: x1 + bodyW, y2: yBack, label: '背折' },
+            { x1, y1: yBotSpine, x2: x1 + bodyW, y2: yBotSpine, label: '底折' },
+            { x1, y1: yFront, x2: x1 + bodyW, y2: yFront, label: '前折' }
+          ],
+          hardware: [
+            { type: 'circle', cx: x1 + bodyW / 2, cy: flapSnapY, r: snapR, label: '公扣' },
+            { type: 'circle', cx: x1 + bodyW / 2, cy: frontSnapY, r: snapR, label: '母扣' }
+          ]
+        });
+
+        // Part B: Accordion Gusset (×2) — placed beside body if space allows, otherwise below
+        const gusW = gDepth * 2;
+        const gusH = panelH - 4;
+        const gx = x1 + bodyW + 12 + gusW <= 204 ? x1 + bodyW + 12 : 14;
+        const gy = x1 + bodyW + 12 + gusW <= 204 ? yBack : y1 + totalH + 14;
+        const sGusL = sampleLine(gx + m, gy + 2, gx + m, gy + gusH - 2, pitch, true);
+        const sGusR = sampleLine(gx + gusW - m, gy + 2, gx + gusW - m, gy + gusH - 2, pitch, true);
+        const gusPts = [...sGusL.pts, ...sGusR.pts];
+        const gusLen = sGusL.len + sGusR.len;
+        totalHoles += gusPts.length;
+        totalSeamLen += gusLen;
+
+        // V-shaped tapered top gusset
+        const gusPath = [
+          `M ${r2(gx)} ${r2(gy)}`,
+          `L ${r2(gx + gusW * 0.25)} ${r2(gy)}`,
+          `L ${r2(gx + gusW / 2)} ${r2(gy + 8)}`,
+          `L ${r2(gx + gusW * 0.75)} ${r2(gy)}`,
+          `L ${r2(gx + gusW)} ${r2(gy)}`,
+          `L ${r2(gx + gusW)} ${r2(gy + gusH - 3)}`,
+          `Q ${r2(gx + gusW)} ${r2(gy + gusH)} ${r2(gx + gusW - 3)} ${r2(gy + gusH)}`,
+          `L ${r2(gx + 3)} ${r2(gy + gusH)}`,
+          `Q ${r2(gx)} ${r2(gy + gusH)} ${r2(gx)} ${r2(gy + gusH - 3)}`,
+          `Z`
+        ].join(' ');
+
+        parts.push({
+          id: 'B',
+          name: '风琴侧褶 (Gusset)',
+          qty: 2,
+          x: gx,
+          y: gy,
+          w: gusW,
+          h: gusH,
+          thickness: `${r1(Math.max(0.6, T * 0.6))} mm`,
+          note: `左右各 1 片，沿中线对折；两侧削薄易贴合`,
+          path: gusPath,
+          trimPath: null,
+          stitch: {
+            pts: gusPts,
+            d: `M ${r2(gx + m)} ${r2(gy + 2)} L ${r2(gx + m)} ${r2(gy + gusH - 2)} M ${r2(gx + gusW - m)} ${r2(gy + 2)} L ${r2(gx + gusW - m)} ${r2(gy + gusH - 2)}`,
+            len: gusLen,
+            avgPitch: gusLen / Math.max(1, gusPts.length)
+          },
+          foldLines: [
+            { x1: gx + gusW / 2, y1: gy + 8, x2: gx + gusW / 2, y2: gy + gusH, label: '谷折' }
+          ]
+        });
+
+        const avgP = pitchSamples.length ? pitchSamples.reduce((a, b) => a + b, 0) / pitchSamples.length : pitch;
+        return {
+          parts,
+          finishedText: `${r1(bodyW)} × ${r1(panelH)} × ${r1(gDepth)} mm`,
+          totalHoles,
+          totalSeamLen,
+          avgPitch: avgP,
+          sheetW: 210,
+          sheetH: 297,
+          foldExtra: bend,
+        };
+      } else if (state.design === 'watchstrap') {
+        // 2-Piece Tapered Handmade Watch Strap (Tail + Buckle End + 2 Keepers)
+        const lugW = state.lugWidth;
+        const bucW = Math.min(state.buckleWidth, lugW);
+        const tailL = state.tailLength;
+        const bucL = state.buckleLength;
+        const foldTab = 18;
+        const totalBucL = bucL + foldTab;
+        const mStrap = Math.min(state.seamMargin, Math.max(2.0, bucW * 0.14));
+        const pStrap = Math.min(pitch, 3.38);
+
+        // Part A: Long Strap (Tail End) — horizontal layout for easy reading
+        const ax = 28;
+        const ay = 34;
+        const tipLen = state.strapTip === 'pointed' ? Math.max(8, bucW * 0.55) : (state.strapTip === 'round' ? bucW / 2 : 0);
+
+        const topTailY = ay;
+        const botTailY = ay + lugW;
+        const taperDy = (lugW - bucW) / 2;
+        const rightEndX = ax + tailL;
+
+        let tailPath = '';
+        if (state.strapTip === 'pointed') {
+          tailPath = [
+            `M ${r2(ax)} ${r2(topTailY)}`,
+            `L ${r2(rightEndX - tipLen)} ${r2(topTailY + taperDy)}`,
+            `L ${r2(rightEndX)} ${r2(ay + lugW / 2)}`,
+            `L ${r2(rightEndX - tipLen)} ${r2(botTailY - taperDy)}`,
+            `L ${r2(ax)} ${r2(botTailY)}`,
+            `Z`
+          ].join(' ');
+        } else if (state.strapTip === 'round') {
+          tailPath = [
+            `M ${r2(ax)} ${r2(topTailY)}`,
+            `L ${r2(rightEndX - tipLen)} ${r2(topTailY + taperDy)}`,
+            `A ${r2(bucW / 2)} ${r2(bucW / 2)} 0 0 1 ${r2(rightEndX - tipLen)} ${r2(botTailY - taperDy)}`,
+            `L ${r2(ax)} ${r2(botTailY)}`,
+            `Z`
+          ].join(' ');
+        } else {
+          tailPath = [
+            `M ${r2(ax)} ${r2(topTailY)}`,
+            `L ${r2(rightEndX)} ${r2(topTailY + taperDy)}`,
+            `L ${r2(rightEndX)} ${r2(botTailY - taperDy)}`,
+            `L ${r2(ax)} ${r2(botTailY)}`,
+            `Z`
+          ].join(' ');
+        }
+
+        // Pin holes centered along tail
+        const holeSpacing = 7.0;
+        const holeStartX = rightEndX - tipLen - 16 - (state.pinHoleCount - 1) * holeSpacing;
+        const pinHardware = [];
+        for (let i = 0; i < state.pinHoleCount; i++) {
+          pinHardware.push({
+            type: 'circle',
+            cx: holeStartX + i * holeSpacing,
+            cy: ay + lugW / 2,
+            r: 1.0,
+            label: i === 0 ? '针孔' : ''
+          });
+        }
+
+        // Stitch along top and bottom tapered edges
+        const stTop = sampleLine(ax + 12, topTailY + mStrap, rightEndX - tipLen - 2, topTailY + taperDy + mStrap, pStrap, true);
+        const stBot = sampleLine(ax + 12, botTailY - mStrap, rightEndX - tipLen - 2, botTailY - taperDy - mStrap, pStrap, true);
+        const tailPts = [...stTop.pts, ...stBot.pts];
+        const tailSeamLen = stTop.len + stBot.len;
+        totalHoles += tailPts.length;
+        totalSeamLen += tailSeamLen;
+        pitchSamples.push(tailSeamLen / Math.max(1, tailPts.length));
+
+        parts.push({
+          id: 'A',
+          name: '长带 (Tail End)',
+          qty: 2,
+          x: ax,
+          y: ay,
+          w: tailL,
+          h: lugW,
+          thickness: `${r1(T)} mm`,
+          note: `表层+内衬各 1 片；表耳端回折 12mm 包生耳`,
+          path: tailPath,
+          trimPath: null,
+          stitch: {
+            pts: tailPts,
+            d: `M ${r2(ax + 12)} ${r2(topTailY + mStrap)} L ${r2(rightEndX - tipLen - 2)} ${r2(topTailY + taperDy + mStrap)} M ${r2(ax + 12)} ${r2(botTailY - mStrap)} L ${r2(rightEndX - tipLen - 2)} ${r2(botTailY - taperDy - mStrap)}`,
+            len: tailSeamLen,
+            avgPitch: tailSeamLen / Math.max(1, tailPts.length)
+          },
+          foldLines: [
+            { x1: ax + 12, y1: topTailY, x2: ax + 12, y2: botTailY, label: '生耳折' }
+          ],
+          hardware: pinHardware
+        });
+
+        // Part B: Short Strap (Buckle End)
+        const bx = 28;
+        const by = ay + lugW + 34;
+        const bRightX = bx + totalBucL;
+        const bucFoldX = bx + bucL;
+        const bucPath = [
+          `M ${r2(bx)} ${r2(by)}`,
+          `L ${r2(bucFoldX)} ${r2(by + taperDy)}`,
+          `L ${r2(bRightX)} ${r2(by + taperDy)}`,
+          `L ${r2(bRightX)} ${r2(by + lugW - taperDy)}`,
+          `L ${r2(bucFoldX)} ${r2(by + lugW - taperDy)}`,
+          `L ${r2(bx)} ${r2(by + lugW)}`,
+          `Z`
+        ].join(' ');
+
+        const bstTop = sampleLine(bx + 12, by + mStrap, bucFoldX - 2, by + taperDy + mStrap, pStrap, true);
+        const bstBot = sampleLine(bx + 12, by + lugW - mStrap, bucFoldX - 2, by + lugW - taperDy - mStrap, pStrap, true);
+        const bucPts = [...bstTop.pts, ...bstBot.pts];
+        const bucLen = bstTop.len + bstBot.len;
+        totalHoles += bucPts.length;
+        totalSeamLen += bucLen;
+
+        parts.push({
+          id: 'B',
+          name: '短带 (Buckle End)',
+          qty: 2,
+          x: bx,
+          y: by,
+          w: totalBucL,
+          h: lugW,
+          thickness: `${r1(T)} mm`,
+          note: `表扣折线处冲表舌槽 (2.5×12mm)，含 ${foldTab}mm 回折贴`,
+          path: bucPath,
+          trimPath: null,
+          stitch: {
+            pts: bucPts,
+            d: `M ${r2(bx + 12)} ${r2(by + mStrap)} L ${r2(bucFoldX - 2)} ${r2(by + taperDy + mStrap)} M ${r2(bx + 12)} ${r2(by + lugW - mStrap)} L ${r2(bucFoldX - 2)} ${r2(by + lugW - taperDy - mStrap)}`,
+            len: bucLen,
+            avgPitch: bucLen / Math.max(1, bucPts.length)
+          },
+          foldLines: [
+            { x1: bx + 12, y1: by, x2: bx + 12, y2: by + lugW, label: '生耳折' },
+            { x1: bucFoldX, y1: by + taperDy, x2: bucFoldX, y2: by + lugW - taperDy, label: '表扣折' }
+          ],
+          hardware: [
+            { type: 'slot', cx: bucFoldX, cy: by + lugW / 2, w: 12, h: 2.6, label: '舌槽' }
+          ]
+        });
+
+        // Part C: Keepers (Fixed + Floating Loop)
+        const kx = 28;
+        const ky = by + lugW + 34;
+        const keeperLen = bucW * 2 + T * 4 + 8;
+        const keeperW = 8;
+
+        parts.push({
+          id: 'C',
+          name: '游环 / 固定圈 (Keeper)',
+          qty: 2,
+          x: kx,
+          y: ky,
+          w: keeperLen,
+          h: keeperW,
+          thickness: `${r1(Math.max(0.8, T * 0.7))} mm`,
+          note: `定环 1 + 活环 1；削薄至约 ${r1(Math.max(0.8, T * 0.7))}mm 首尾斜接`,
+          path: roundedRectPath(kx, ky, keeperLen, keeperW, 0.8),
+          trimPath: null,
+          stitch: null,
+        });
+
+        const avgP = pitchSamples.length ? pitchSamples.reduce((a, b) => a + b, 0) / pitchSamples.length : pStrap;
+        return {
+          parts,
+          finishedText: `${lugW}→${bucW} mm · ${tailL}/${bucL} mm`,
+          totalHoles,
+          totalSeamLen,
+          avgPitch: avgP,
+          sheetW: 210,
+          sheetH: 297,
+          foldExtra: foldTab,
+        };
+      } else if (state.design === 'keycase') {
+        // Tri-fold Key Organizer / Snap Key Case
+        const barW = state.keyBarWidth;
+        const caseH = state.keyCaseHeight;
+        const foldExtra = state.foldFactor * Math.PI * T;
+        const centerW = barW + 10;
+        const leftW = barW + 6;
+        const rightW = barW + 10 + foldExtra * 0.5;
+        const totalW = leftW + centerW + rightW;
+        const x1 = Math.max(8, (210 - totalW) / 2);
+        const y1 = 28;
+
+        const fold1X = x1 + leftW;
+        const fold2X = x1 + leftW + centerW;
+
+        const outerStitch = rectStitchHoles(x1 + trim, y1 + trim, totalW - 2 * trim, caseH - 2 * trim, m, pitch);
+        totalHoles += outerStitch.pts.length;
+        totalSeamLen += outerStitch.len;
+        pitchSamples.push(outerStitch.avgPitch);
+
+        // Two vertical fold lines + snap button pair + key hardware bar holes
+        parts.push({
+          id: 'A',
+          name: '三折主皮片 (Key Body)',
+          qty: 1,
+          x: x1,
+          y: y1,
+          w: totalW,
+          h: caseH,
+          thickness: `${r1(T)} mm`,
+          note: `左翼/中背/右盖三折结构；含排扣铆钉孔与对扣孔`,
+          path: roundedRectPath(x1, y1, totalW, caseH, R + 2),
+          trimPath: trim > 0 ? roundedRectPath(x1 + trim, y1 + trim, totalW - 2 * trim, caseH - 2 * trim, Math.max(0, R + 2 - trim)) : null,
+          stitch: outerStitch,
+          foldLines: [
+            { x1: fold1X, y1: y1, x2: fold1X, y2: y1 + caseH, label: '折1' },
+            { x1: fold2X, y1: y1, x2: fold2X, y2: y1 + caseH, label: '折2' }
+          ],
+          hardware: [
+            { type: 'circle', cx: x1 + 14, cy: y1 + caseH / 2, r: 1.6, label: '母扣' },
+            { type: 'circle', cx: x1 + totalW - 14, cy: y1 + caseH / 2, r: 1.6, label: '公扣' },
+            { type: 'circle', cx: fold1X + centerW * 0.25, cy: y1 + 16, r: 1.5, label: '排扣' },
+            { type: 'circle', cx: fold1X + centerW * 0.75, cy: y1 + 16, r: 1.5, label: '' }
+          ]
+        });
+
+        // Part B: Hardware Reinforcement Strip
+        const stripW = centerW - 6;
+        const stripH = 26;
+        const sx = Math.max(12, (210 - stripW) / 2);
+        const sy = y1 + caseH + 26;
+
+        parts.push({
+          id: 'B',
+          name: '排扣背衬加强条',
+          qty: 1,
+          x: sx,
+          y: sy,
+          w: stripW,
+          h: stripH,
+          thickness: `${r1(Math.max(0.8, T * 0.8))} mm`,
+          note: '垫在钥匙排扣内侧加固受力',
+          path: roundedRectPath(sx, sy, stripW, stripH, 3),
+          trimPath: null,
+          stitch: null,
+          hardware: [
+            { type: 'circle', cx: sx + stripW * 0.25, cy: sy + 13, r: 1.5, label: '铆钉' },
+            { type: 'circle', cx: sx + stripW * 0.75, cy: sy + 13, r: 1.5, label: '' }
+          ]
+        });
+
+        const avgP = pitchSamples.length ? pitchSamples.reduce((a, b) => a + b, 0) / pitchSamples.length : pitch;
+        return {
+          parts,
+          finishedText: `${r1(centerW)} × ${r1(caseH)} mm (闭合)`,
+          totalHoles,
+          totalSeamLen,
+          avgPitch: avgP,
+          sheetW: 210,
+          sheetH: 297,
+          foldExtra,
+        };
+      } else if (state.design === 'pearpouch') {
+        // Digitized from user's A4 drawings: Vertical (81.6×95, strip 12.2×245) & Horizontal (119.7×76.3, strip 12.2×253)
+        const Wp = state.pearWidth;
+        const Hf = state.pearFrontH;
+        const Hb = state.pearBackH;
+        const Sw = state.pearStripW;
+        const isV = state.pearOrientation === 'v';
+        const topW = Wp * (isV ? 0.944 : 0.961);
+        const sideMargin = Math.max(2.6, m * 0.85);
+        const flapPeak = Hb - Hf;
+        const bottomDip = isV ? 2.4 : 2.0;
+        const cornerB = Math.min(Wp * 0.24, Hf * 0.28);
+
+        // Smooth polyline helper for pear U-shape so arc-length sampling is exact
+        function buildPearProfile(x0, yTop, wBelly, wTop, hBody, includeFlap, hTotal, inset = 0) {
+          const cx = x0 + wBelly / 2;
+          const hwTop = wTop / 2 - inset;
+          const hwBelly = wBelly / 2 - inset;
+          const yBot = yTop + hBody - inset;
+          const rBot = Math.max(4, cornerB - inset);
+          const dip = Math.max(0.5, bottomDip * (includeFlap ? 0.9 : 1));
+
+          // Left side curve going DOWN (top -> waist -> belly -> bottom-left corner)
+          const leftPts = [];
+          const nSide = 14;
+          for (let i = 0; i <= nSide; i++) {
+            const t = i / nSide;
+            // Subtle S-curve from narrow waist at top to rounded pear belly at ~72% height
+            const swell = Math.sin(Math.pow(t, 1.35) * Math.PI * 0.72);
+            const hw = hwTop + (hwBelly - hwTop) * Math.max(0, swell);
+            const y = yTop + t * (hBody - rBot - inset);
+            leftPts.push({ x: cx - hw, y });
+          }
+
+          // Bottom-left quarter arc
+          const blPts = [];
+          const cxBL = (cx - hwBelly) + rBot;
+          const cyBL = yBot - rBot;
+          for (let i = 1; i <= 10; i++) {
+            const a = Math.PI - (i / 10) * (Math.PI / 2);
+            blPts.push({ x: cxBL + Math.cos(a) * rBot, y: cyBL + Math.sin(a) * rBot });
+          }
+
+          // Bottom wave with subtle central concave arch (classic leather pear pouch detail)
+          const midBotPts = [];
+          const bxL = blPts[blPts.length - 1].x;
+          const bxR = cx + (cx - bxL);
+          const nMid = 12;
+          for (let i = 1; i < nMid; i++) {
+            const u = i / nMid;
+            const x = bxL + u * (bxR - bxL);
+            const wave = Math.sin(u * Math.PI) * dip;
+            midBotPts.push({ x, y: yBot - wave });
+          }
+
+          // Bottom-right quarter arc
+          const brPts = [];
+          const cxBR = (cx + hwBelly) - rBot;
+          const cyBR = yBot - rBot;
+          for (let i = 0; i <= 10; i++) {
+            const a = Math.PI / 2 - (i / 10) * (Math.PI / 2);
+            brPts.push({ x: cxBR + Math.cos(a) * rBot, y: cyBR + Math.sin(a) * rBot });
+          }
+
+          // Right side going UP
+          const rightPts = [];
+          for (let i = leftPts.length - 1; i >= 0; i--) {
+            rightPts.push({ x: cx + (cx - leftPts[i].x), y: leftPts[i].y });
+          }
+
+          const uChain = [...leftPts, ...blPts, ...midBotPts, ...brPts, ...rightPts];
+
+          // Outer SVG path
+          const pathParts = [`M ${r2(uChain[0].x)} ${r2(uChain[0].y)}`];
+          for (let i = 1; i < uChain.length; i++) {
+            pathParts.push(`L ${r2(uChain[i].x)} ${r2(uChain[i].y)}`);
+          }
+          if (includeFlap) {
+            const yPeak = yTop - (hTotal - hBody);
+            const flapH = hTotal - hBody;
+            const yShoulder = yTop - flapH * 0.42;
+            pathParts.push(`L ${r2(cx + hwTop)} ${r2(yShoulder)}`);
+            pathParts.push(`Q ${r2(cx + hwTop * 0.96)} ${r2(yPeak + flapH * 0.28)} ${r2(cx + hwTop * 0.56)} ${r2(yPeak + flapH * 0.14)}`);
+            pathParts.push(`Q ${r2(cx)} ${r2(yPeak - 1.2)} ${r2(cx - hwTop * 0.56)} ${r2(yPeak + flapH * 0.14)}`);
+            pathParts.push(`Q ${r2(cx - hwTop * 0.96)} ${r2(yPeak + flapH * 0.28)} ${r2(cx - hwTop)} ${r2(yShoulder)}`);
+          }
+          pathParts.push('Z');
+
+          return { d: pathParts.join(' '), uChain };
+        }
+
+        function samplePolyline(pts, targetPitch) {
+          const cum = [0];
+          for (let i = 1; i < pts.length; i++) {
+            cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+          }
+          const totalLen = cum[cum.length - 1];
+          const steps = Math.max(2, Math.round(totalLen / targetPitch));
+          const actualPitch = totalLen / steps;
+          const outPts = [];
+          let seg = 0;
+          for (let k = 0; k <= steps; k++) {
+            const dist = k * actualPitch;
+            while (seg < cum.length - 2 && cum[seg + 1] < dist) seg++;
+            const d0 = cum[seg], d1 = cum[seg + 1];
+            const frac = d1 > d0 ? (dist - d0) / (d1 - d0) : 0;
+            const p0 = pts[seg], p1 = pts[seg + 1];
+            outPts.push({ x: p0.x + (p1.x - p0.x) * frac, y: p0.y + (p1.y - p0.y) * frac });
+          }
+          return { pts: outPts, len: totalLen, avgPitch: actualPitch, d: 'M ' + pts.map((p) => `${r2(p.x)} ${r2(p.y)}`).join(' L ') };
+        }
+
+        // Layout on A4 (210 x 297 mm) matching user's original sheets
+        const stripX = isV ? 28 : 16;
+        const rightAreaX = stripX + Sw + 18;
+        const panelX = Math.max(rightAreaX, rightAreaX + (200 - rightAreaX - Wp) / 2);
+
+        const backTopY = 16;
+        const backBodyY = backTopY + flapPeak;
+        const frontY = backTopY + Hb + 16;
+
+        // Build front & back outlines and synchronized stitch curves
+        const backOuter = buildPearProfile(panelX, backBodyY, Wp, topW, Hf, true, Hb, 0);
+        const backSeam = buildPearProfile(panelX, backBodyY, Wp, topW, Hf, true, Hb, sideMargin);
+        const backStitch = samplePolyline(backSeam.uChain, pitch);
+
+        const frontOuter = buildPearProfile(panelX, frontY, Wp, topW, Hf, false, Hf, 0);
+        const frontSeam = buildPearProfile(panelX, frontY, Wp, topW, Hf, false, Hf, sideMargin);
+        // Trim front stitch top by 2mm and match exact hole count from backStitch
+        const frontStitch = samplePolyline(frontSeam.uChain, backStitch.avgPitch);
+
+        // Straight gusset strip matching exact arc length + small end margins
+        const stripEndPad = 2.5;
+        const stripH = frontStitch.len + stripEndPad * 2;
+        const stripY = Math.max(16, (297 - stripH) / 2);
+        const holeCount = frontStitch.pts.length;
+        const stripLeftPts = [];
+        const stripRightPts = [];
+        for (let i = 0; i < holeCount; i++) {
+          const y = stripY + stripEndPad + (holeCount > 1 ? (i / (holeCount - 1)) * frontStitch.len : 0);
+          stripLeftPts.push({ x: stripX + 3.0, y });
+          stripRightPts.push({ x: stripX + Sw - 3.0, y });
+        }
+        const stripPts = [...stripLeftPts, ...stripRightPts];
+        const stripStitchD = `M ${r2(stripX + 3.0)} ${r2(stripY + stripEndPad)} L ${r2(stripX + 3.0)} ${r2(stripY + stripH - stripEndPad)} M ${r2(stripX + Sw - 3.0)} ${r2(stripY + stripEndPad)} L ${r2(stripX + Sw - 3.0)} ${r2(stripY + stripH - stripEndPad)}`;
+
+        totalHoles += backStitch.pts.length + frontStitch.pts.length + stripPts.length;
+        totalSeamLen += backStitch.len + frontStitch.len;
+
+        const snapR = 1.8;
+        const flapSnapOffset = isV ? 12.2 : 9.1;
+        const frontSnapOffset = isV ? 15.0 : 14.8;
+
+        parts.push({
+          id: 'A',
+          name: `围边条 (${isV ? '竖款' : '横款'} Gusset)`,
+          qty: 1,
+          x: stripX,
+          y: stripY,
+          w: Sw,
+          h: stripH,
+          thickness: `${r1(T)} mm`,
+          note: `左列 ${holeCount} 孔对前片，右列 ${holeCount} 孔对后片 (实配斩距 ${r2(frontStitch.avgPitch)}mm)`,
+          path: roundedRectPath(stripX, stripY, Sw, stripH, 0.4),
+          trimPath: null,
+          stitch: { pts: stripPts, d: stripStitchD, len: frontStitch.len * 2, avgPitch: frontStitch.avgPitch },
+          foldLines: [
+            { x1: stripX, y1: stripY + stripH / 2, x2: stripX + Sw, y2: stripY + stripH / 2, label: '底中' }
+          ]
+        });
+
+        parts.push({
+          id: 'B',
+          name: `后片+翻盖 (${isV ? '竖款' : '横款'} Back)`,
+          qty: 1,
+          x: panelX,
+          y: backTopY,
+          w: Wp,
+          h: Hb,
+          thickness: `${r1(T)} mm`,
+          note: `U 型弧边共 ${backStitch.pts.length} 孔；翻盖四合扣中心距顶 ${flapSnapOffset}mm`,
+          path: backOuter.d,
+          trimPath: null,
+          stitch: backStitch,
+          hardware: [
+            { type: 'circle', cx: panelX + Wp / 2, cy: backTopY + flapSnapOffset, r: snapR, label: '公扣' }
+          ]
+        });
+
+        parts.push({
+          id: 'C',
+          name: `前片 (${isV ? '竖款' : '横款'} Front)`,
+          qty: 1,
+          x: panelX,
+          y: frontY,
+          w: Wp,
+          h: Hf,
+          thickness: `${r1(T)} mm`,
+          note: `U 型弧边共 ${frontStitch.pts.length} 孔；母扣中心距顶 ${frontSnapOffset}mm`,
+          path: frontOuter.d,
+          trimPath: null,
+          stitch: frontStitch,
+          hardware: [
+            { type: 'circle', cx: panelX + Wp / 2, cy: frontY + frontSnapOffset, r: snapR, label: '母扣' }
+          ]
+        });
+
+        return {
+          parts,
+          finishedText: `${r1(Wp)} × ${r1(Hf)} × ${r1(Sw)} mm`,
+          totalHoles,
+          totalSeamLen,
+          avgPitch: frontStitch.avgPitch,
+          sheetW: 210,
+          sheetH: 297,
+          foldExtra: 0,
+        };
+      }
+    }
+
+    function generateSVG(geo, forExport = false) {
+      const isLaser = state.mode === 'laser';
+      const c = getColors(isLaser);
+      const W = geo.sheetW;
+      const H = geo.sheetH;
+
+      const designTitles = {
+        bifold: '对折短夹 Bifold Wallet',
+        sleeve: '极简卡包 Card Sleeve',
+        accordion: '风琴卡包 Accordion Case',
+        watchstrap: '手工表带 Watch Strap',
+        keycase: '三折钥匙包 Key Organizer',
+        pearpouch: `梨形围边包 (${state.pearOrientation === 'v' ? '竖款' : '横款'}) Pear Pouch`
+      };
+
+      let out = [];
+      out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}">`);
+      out.push(`<defs>
+        <pattern id="grid10" width="10" height="10" patternUnits="userSpaceOnUse">
+          <path d="M 10 0 L 0 0 0 10" fill="none" stroke="${c.border}" stroke-width="0.15" opacity="0.55" />
+        </pattern>
+      </defs>`);
+
+      // Subtle A4 grid in preview only
+      if (!forExport && state.showA4 && !isLaser) {
+        out.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="url(#grid10)" stroke="${c.border}" stroke-width="0.4" />`);
+        out.push(`<text x="6" y="8" fill="${c.text}" font-size="3.2" font-family="ui-monospace, monospace">A4 210 × 297 mm · 1:1 实寸比例</text>`);
+      } else if (!forExport && state.showA4) {
+        out.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="${c.border}" stroke-width="0.35" stroke-dasharray="2,2" />`);
+      }
+
+      // Header text for complete print mode
+      if (!isLaser && state.showDims) {
+        const title = designTitles[state.design] || state.design;
+        out.push(`<text x="${W - 6}" y="8" text-anchor="end" fill="${c.text}" font-size="3.2" font-family="ui-monospace, monospace">${title} · T=${r1(state.thickness)}mm · 斩距 ${r2(state.stitchPitch)}mm</text>`);
+      }
+
+      // Draw each part
+      for (const p of geo.parts) {
+        out.push(`<g id="part-${p.id}" data-name="${p.name}">`);
+
+        // Cut outline
+        out.push(`<path d="${p.path}" fill="none" stroke="${c.cut}" stroke-width="${isLaser ? '0.15' : '0.45'}" />`);
+
+        // Optional trim guide line (final cut line after glue-up)
+        if (p.trimPath && !isLaser) {
+          out.push(`<path d="${p.trimPath}" fill="none" stroke="${c.fold}" stroke-width="0.25" stroke-dasharray="1.5,1.5" />`);
+        }
+
+        // Fold line(s)
+        const folds = p.foldLines ? p.foldLines : (p.foldX ? [{ x1: p.foldX, y1: p.y, x2: p.foldX, y2: p.y + p.h, label: '折线' }] : []);
+        if (folds.length && !isLaser) {
+          for (const fl of folds) {
+            out.push(`<line x1="${r2(fl.x1)}" y1="${r2(fl.y1)}" x2="${r2(fl.x2)}" y2="${r2(fl.y2)}" stroke="${c.fold}" stroke-width="0.3" stroke-dasharray="3,2" />`);
+            if (state.showDims && fl.label) {
+              const isHoriz = Math.abs(fl.y1 - fl.y2) < 0.5;
+              const lx = isHoriz ? (fl.x1 + 9) : fl.x1;
+              const ly = isHoriz ? (fl.y1 - 1.2) : (fl.y1 + 4.8);
+              out.push(`<text x="${r2(lx)}" y="${r2(ly)}" text-anchor="middle" fill="${c.fold}" font-size="2.6" font-family="ui-monospace, monospace">${fl.label}</text>`);
+            }
+          }
+        }
+
+        // Hardware holes & slots (snaps, pin holes, rivets, tongue slot)
+        if (p.hardware && p.hardware.length) {
+          out.push(`<g id="hardware-${p.id}">`);
+          for (const hw of p.hardware) {
+            if (hw.type === 'circle') {
+              out.push(`<circle cx="${r2(hw.cx)}" cy="${r2(hw.cy)}" r="${r2(hw.r)}" fill="none" stroke="${isLaser ? '#dc2626' : c.fold}" stroke-width="${isLaser ? '0.15' : '0.35'}" />`);
+              if (!isLaser && state.showDims) {
+                out.push(`<line x1="${r2(hw.cx - hw.r - 1.2)}" y1="${r2(hw.cy)}" x2="${r2(hw.cx + hw.r + 1.2)}" y2="${r2(hw.cy)}" stroke="${c.fold}" stroke-width="0.18" />`);
+                out.push(`<line x1="${r2(hw.cx)}" y1="${r2(hw.cy - hw.r - 1.2)}" x2="${r2(hw.cx)}" y2="${r2(hw.cy + hw.r + 1.2)}" stroke="${c.fold}" stroke-width="0.18" />`);
+                if (hw.label) {
+                  out.push(`<text x="${r2(hw.cx)}" y="${r2(hw.cy + hw.r + 3.4)}" text-anchor="middle" fill="${c.fold}" font-size="2.4" font-family="ui-monospace, monospace">${hw.label}</text>`);
+                }
+              }
+            } else if (hw.type === 'slot') {
+              out.push(`<rect x="${r2(hw.cx - hw.w / 2)}" y="${r2(hw.cy - hw.h / 2)}" width="${r2(hw.w)}" height="${r2(hw.h)}" rx="${r2(hw.h / 2)}" fill="none" stroke="${isLaser ? '#dc2626' : c.fold}" stroke-width="${isLaser ? '0.15' : '0.35'}" />`);
+              if (!isLaser && state.showDims && hw.label) {
+                out.push(`<text x="${r2(hw.cx)}" y="${r2(hw.cy + hw.h + 3.2)}" text-anchor="middle" fill="${c.fold}" font-size="2.4" font-family="ui-monospace, monospace">${hw.label}</text>`);
+              }
+            }
+          }
+          out.push(`</g>`);
+        }
+
+        // Stitch line & punch holes
+        if (p.stitch) {
+          if (!isLaser) {
+            out.push(`<path d="${p.stitch.d}" fill="none" stroke="${c.stitch}" stroke-width="0.28" stroke-dasharray="1.6,1.2" opacity="0.85" />`);
+          }
+          if (state.showHoles) {
+            const holeR = isLaser ? 0.45 : 0.6;
+            out.push(`<g id="holes-${p.id}" fill="${isLaser ? 'none' : c.punch}" stroke="${isLaser ? c.punch : 'none'}" stroke-width="${isLaser ? '0.12' : '0'}">`);
+            for (const pt of p.stitch.pts) {
+              out.push(`<circle cx="${r2(pt.x)}" cy="${r2(pt.y)}" r="${holeR}" />`);
+            }
+            out.push(`</g>`);
+          }
+        }
+
+        // Labels & dimension lines
+        if (!isLaser && state.showDims) {
+          const isNarrow = p.h < 28;
+          const labelY = isNarrow ? p.y - 8.5 : p.y + p.h / 2 - 1.5;
+          const subY = isNarrow ? p.y - 5.2 : p.y + p.h / 2 + 3.2;
+          out.push(`<text x="${r2(p.x + p.w / 2)}" y="${r2(labelY)}" text-anchor="middle" fill="${c.cut}" font-size="${isNarrow ? '3.3' : '4.0'}" font-weight="600" font-family="sans-serif">${p.id} · ${p.name}</text>`);
+          if (!isNarrow) {
+            out.push(`<text x="${r2(p.x + p.w / 2)}" y="${r2(subY)}" text-anchor="middle" fill="${c.text}" font-size="3.1" font-family="ui-monospace, monospace">裁 ×${p.qty} · ${r1(p.w)} × ${r1(p.h)} mm</text>`);
+          }
+          out.push(dimLineH(p.x, p.x + p.w, isNarrow ? p.y - 2.0 : p.y - 4.5, `${r1(p.w)} mm`, c.text));
+          out.push(dimLineV(p.y, p.y + p.h, p.x + p.w + 4.5, `${r1(p.h)}`, c.text));
+        }
+
+        out.push(`</g>`);
+      }
+
+      // 50x50mm Calibration square (bottom-right of A4)
+      if (!isLaser && state.showCal) {
+        const cx = W - 62, cy = H - 60;
+        out.push(`<g id="calibration-square">
+          <rect x="${cx}" y="${cy}" width="50" height="50" fill="none" stroke="${c.cut}" stroke-width="0.35" />
+          <line x1="${cx}" y1="${cy + 25}" x2="${cx + 50}" y2="${cy + 25}" stroke="${c.border}" stroke-width="0.2" stroke-dasharray="1.5,1.5" />
+          <line x1="${cx + 25}" y1="${cy}" x2="${cx + 25}" y2="${cy + 50}" stroke="${c.border}" stroke-width="0.2" stroke-dasharray="1.5,1.5" />
+          <text x="${cx + 25}" y="${cy + 23}" text-anchor="middle" fill="${c.cut}" font-size="3.3" font-family="ui-monospace, monospace">打印校准框</text>
+          <text x="${cx + 25}" y="${cy + 28.5}" text-anchor="middle" fill="${c.text}" font-size="3.2" font-family="ui-monospace, monospace">50 × 50 mm</text>
+          <text x="${cx + 25}" y="${cy + 33.5}" text-anchor="middle" fill="${c.text}" font-size="2.5" font-family="sans-serif">请以“实际大小/100%”打印</text>
+        </g>`);
+      }
+
+      out.push(`</svg>`);
+      return out.join('\n');
+    }
+
+    function updateUI() {
+      // Active buttons
+      document.querySelectorAll('.design-btn').forEach((btn) => {
+        const active = btn.dataset.design === state.design;
+        btn.className = `design-btn text-left p-2.5 rounded-lg border transition cursor-pointer ${
+          active
+            ? 'border-[var(--primary)] bg-[var(--secondary)] text-[var(--foreground)]'
+            : 'border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)]'
+        }`;
+      });
+
+      const isPearV = state.pearOrientation === 'v';
+      $('pear-preset-v').className = `pear-preset-btn py-1.5 px-2 text-xs rounded-md border font-medium transition cursor-pointer ${
+        isPearV ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)]'
+      }`;
+      $('pear-preset-h').className = `pear-preset-btn py-1.5 px-2 text-xs rounded-md border font-medium transition cursor-pointer ${
+        !isPearV ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]' : 'border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)]'
+      }`;
+
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        const active = btn.dataset.mode === state.mode;
+        btn.className = `mode-btn py-1.5 px-2.5 text-xs rounded-md border font-medium transition cursor-pointer ${
+          active
+            ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]'
+            : 'border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)]'
+        }`;
+      });
+
+      // Toggle design-specific controls
+      const d = state.design;
+      const isCard = d === 'bifold' || d === 'sleeve' || d === 'accordion';
+      const isBifold = d === 'bifold';
+      const isAccordion = d === 'accordion';
+      const isWatch = d === 'watchstrap';
+      const isKey = d === 'keycase';
+      const isPear = d === 'pearpouch';
+
+      $('group-card-dims').style.display = isCard ? 'grid' : 'none';
+      $('group-watch-dims').style.display = isWatch ? 'block' : 'none';
+      $('group-key-dims').style.display = isKey ? 'grid' : 'none';
+      $('group-pear-dims').style.display = isPear ? 'block' : 'none';
+      $('wrap-fold-factor').style.display = (isBifold || isKey) ? 'block' : 'none';
+      $('wrap-gusset-depth').style.display = isAccordion ? 'block' : 'none';
+      $('wrap-flap-height').style.display = isAccordion ? 'block' : 'none';
+      $('wrap-ease').style.display = isCard ? 'block' : 'none';
+      $('wrap-slot-count').style.display = isBifold ? 'block' : 'none';
+      $('wrap-thumb-cutout').style.display = (isBifold || d === 'sleeve') ? 'block' : 'none';
+      $('wrap-trim').style.display = (isWatch || isPear) ? 'none' : 'block';
+
+      // Range labels
+      $('val-thickness').textContent = `${r1(state.thickness)} mm`;
+      $('val-foldFactor').textContent = `${r1(state.foldFactor)}×`;
+      $('val-gussetDepth').textContent = `${r1(state.gussetDepth)} mm`;
+      $('val-flapHeight').textContent = `${r1(state.flapHeight)} mm`;
+      $('val-ease').textContent = `${r1(state.ease)} mm`;
+      $('val-cornerRadius').textContent = `${r1(state.cornerRadius)} mm`;
+      $('val-trimAllowance').textContent = `${r1(state.trimAllowance)} mm`;
+      $('val-zoom').textContent = `${Math.round(state.zoom * 100)}%`;
+
+      const geo = buildGeometry();
+      if (isBifold || isKey) {
+        $('val-foldExtra').textContent = `${r1(geo.foldExtra)} mm`;
+      }
+
+      // Stats
+      const totalPieces = geo.parts.reduce((s, p) => s + p.qty, 0);
+      const estThreadCm = Math.round((geo.totalSeamLen * 3.6 + 150) / 10);
+      $('stat-finished').textContent = geo.finishedText;
+      $('stat-parts').textContent = `${geo.parts.length} 款 / ${totalPieces} 片`;
+      $('stat-holes').textContent = `${geo.totalHoles} 孔 / ${r2(geo.avgPitch)}mm`;
+      $('stat-thread').textContent = `≈ ${estThreadCm} cm`;
+
+      // Render SVG
+      const svgMarkup = generateSVG(geo, false);
+      const host = $('svg-host');
+      host.innerHTML = svgMarkup;
+      const svgEl = host.querySelector('svg');
+      if (svgEl) {
+        const pxW = Math.round(740 * state.zoom);
+        svgEl.style.width = `${pxW}px`;
+        svgEl.style.maxWidth = state.zoom <= 1 ? '100%' : 'none';
+        svgEl.style.height = 'auto';
+      }
+
+      // Cut List Table
+      $('cut-list-body').innerHTML = geo.parts.map((p) => `
+        <tr>
+          <td class="py-2 px-4 font-semibold mono">${p.id}</td>
+          <td class="py-2 px-4">${p.name}</td>
+          <td class="py-2 px-4 mono">×${p.qty}</td>
+          <td class="py-2 px-4 mono">${r1(p.w)} × ${r1(p.h)} mm</td>
+          <td class="py-2 px-4 mono">${p.thickness}</td>
+          <td class="py-2 px-4 text-[var(--muted-foreground)]">${p.note}</td>
+        </tr>
+      `).join('');
+
+      window.__lastSVG = generateSVG(geo, true);
+    }
+
+    function showToast(msg) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.style.opacity = '1';
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 1800);
+    }
+
+    // Event Bindings
+    document.querySelectorAll('.design-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.design = btn.dataset.design;
+        updateUI();
+      });
+    });
+
+    function applyPearPreset(orient) {
+      state.pearOrientation = orient;
+      if (orient === 'v') {
+        state.pearWidth = 81.6;
+        state.pearFrontH = 95.0;
+        state.pearBackH = 152.0;
+        state.pearStripW = 12.2;
+        state.stitchPitch = 4.00;
+      } else {
+        state.pearWidth = 119.7;
+        state.pearFrontH = 76.3;
+        state.pearBackH = 131.7;
+        state.pearStripW = 12.2;
+        state.stitchPitch = 4.00;
+      }
+      $('pearWidth').value = state.pearWidth;
+      $('pearFrontH').value = state.pearFrontH;
+      $('pearBackH').value = state.pearBackH;
+      $('pearStripW').value = state.pearStripW;
+      $('stitchPitch').value = state.stitchPitch.toFixed(2);
+      updateUI();
+    }
+
+    $('pear-preset-v').addEventListener('click', () => applyPearPreset('v'));
+    $('pear-preset-h').addEventListener('click', () => applyPearPreset('h'));
+
+    document.querySelectorAll('.mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.mode = btn.dataset.mode;
+        updateUI();
+      });
+    });
+
+    const numInputs = [
+      'cardWidth', 'cardHeight', 'thickness', 'foldFactor', 'ease',
+      'stitchPitch', 'seamMargin', 'cornerRadius', 'trimAllowance', 'slotCount',
+      'gussetDepth', 'flapHeight',
+      'lugWidth', 'buckleWidth', 'tailLength', 'buckleLength', 'pinHoleCount',
+      'keyBarWidth', 'keyCaseHeight',
+      'pearWidth', 'pearFrontH', 'pearBackH', 'pearStripW',
+      'zoom'
+    ];
+    numInputs.forEach((id) => {
+      $(id).addEventListener('input', (e) => {
+        const val = parseFloat(e.target.value);
+        if (!Number.isNaN(val)) {
+          state[id] = val;
+          updateUI();
+        }
+      });
+    });
+
+    $('thumbCutout').addEventListener('change', (e) => {
+      state.thumbCutout = e.target.value;
+      updateUI();
+    });
+
+    $('strapTip').addEventListener('change', (e) => {
+      state.strapTip = e.target.value;
+      updateUI();
+    });
+
+    [['opt-holes', 'showHoles'], ['opt-dims', 'showDims'], ['opt-a4', 'showA4'], ['opt-cal', 'showCal']].forEach(([id, key]) => {
+      $(id).addEventListener('change', (e) => {
+        state[key] = e.target.checked;
+        updateUI();
+      });
+    });
+
+    $('btn-reset').addEventListener('click', () => {
+      Object.assign(state, DEFAULTS);
+      numInputs.forEach((id) => {
+        if (id === 'stitchPitch') {
+          $(id).value = DEFAULTS[id].toFixed(2);
+        } else {
+          $(id).value = DEFAULTS[id];
+        }
+      });
+      $('thumbCutout').value = DEFAULTS.thumbCutout;
+      $('strapTip').value = DEFAULTS.strapTip;
+      $('opt-holes').checked = DEFAULTS.showHoles;
+      $('opt-dims').checked = DEFAULTS.showDims;
+      $('opt-a4').checked = DEFAULTS.showA4;
+      $('opt-cal').checked = DEFAULTS.showCal;
+      updateUI();
+      showToast('已重置默认参数');
+    });
+
+    $('btn-download-svg').addEventListener('click', () => {
+      const svg = window.__lastSVG || '';
+      const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `leather-${state.design}-T${state.thickness}mm-P${state.stitchPitch}.svg`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('已下载 1:1 SVG');
+    });
+
+    $('btn-copy-svg').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(window.__lastSVG || '');
+        showToast('已复制 SVG 代码');
+      } catch {
+        showToast('复制失败，请使用下载按钮');
+      }
+    });
+
+    $('btn-export-json').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `leather-params-${state.design}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('已导出参数 JSON');
+    });
+
+    $('btn-print').addEventListener('click', () => window.print());
+
+    window.addEventListener('themechange', updateUI);
+    updateUI();
+  </script>
+</body>
+</html>
