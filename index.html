@@ -232,6 +232,9 @@
       .print-area { border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
       .print-svg-wrap { overflow: visible !important; padding: 0 !important; border: none !important; background: transparent !important; }
       .print-svg-wrap svg { width: 210mm !important; height: 297mm !important; max-width: none !important; }
+      .print-svg-wrap svg.tile-page { width: auto !important; height: auto !important; page-break-after: always; }
+      .print-svg-wrap svg.tile-page:last-child { page-break-after: auto; }
+      #svg-host { display: block !important; }
     }
   </style>
 </head>
@@ -261,6 +264,7 @@
       <button id="btn-export-json" type="button" class="action-btn">导出参数 JSON</button>
       <button id="btn-copy-svg" type="button" class="action-btn">复制 SVG</button>
       <button id="btn-print" type="button" class="action-btn">打印 A4 (1:1)</button>
+      <button id="btn-download-tiled" type="button" class="action-btn">下载 A4 拼贴 SVG</button>
       <button id="btn-download-svg" type="button" class="action-btn action-btn-primary">下载 1:1 SVG</button>
     </div>
 
@@ -834,6 +838,35 @@
             <input id="slantAngle" type="range" min="30" max="60" step="1" value="45" class="w-full accent-[var(--primary)]" />
           </div>
 
+          <div class="space-y-2 pt-1" style="border-top:1px solid var(--border)">
+            <div class="text-xs font-semibold">A4 拼贴列印 (Tiling)</div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <label class="block space-y-1">
+                <span class="text-xs text-[var(--muted-foreground)]">頁邊距 (5–15mm)</span>
+                <input id="tileMargin" type="number" step="1" min="5" max="15" value="10"
+                  class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+              </label>
+              <label class="block space-y-1">
+                <span class="text-xs text-[var(--muted-foreground)]">方向</span>
+                <select id="tileOrient" class="w-full px-2 py-1.5 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+                  <option value="auto" selected>自動（最少張數）</option>
+                  <option value="portrait">直向 A4</option>
+                  <option value="landscape">橫向 A4</option>
+                </select>
+              </label>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 text-xs">
+              <label class="flex items-center gap-1.5 cursor-pointer"><input id="tile-cal" type="checkbox" checked class="accent-[var(--primary)]" /> 校準框</label>
+              <label class="flex items-center gap-1.5 cursor-pointer"><input id="tile-page" type="checkbox" checked class="accent-[var(--primary)]" /> 頁碼行列</label>
+              <label class="flex items-center gap-1.5 cursor-pointer"><input id="tile-overlap" type="checkbox" checked class="accent-[var(--primary)]" /> 重疊虛線＋陰影</label>
+              <label class="flex items-center gap-1.5 cursor-pointer"><input id="tile-cross" type="checkbox" checked class="accent-[var(--primary)]" /> 十字＋對位編號</label>
+              <label class="flex items-center gap-1.5 cursor-pointer"><input id="tile-arrow" type="checkbox" checked class="accent-[var(--primary)]" /> 方向箭頭（紙向＋順紋）</label>
+              <label class="flex items-center gap-1.5 cursor-pointer"><input id="tile-notch" type="checkbox" checked class="accent-[var(--primary)]" /> 剪口（縫合對位）</label>
+              <label class="flex items-center gap-1.5 cursor-pointer"><input id="tile-net" type="checkbox" class="accent-[var(--primary)]" /> 淨樣線＋縫份帶</label>
+            </div>
+            <div class="text-xs text-[var(--muted-foreground)]">超 A4 裁片永不縮放：1:1 分張、重疊 10mm、編號十字對位。打印按鈕有超 A4 裁片時自動拼貼分頁。</div>
+          </div>
+
           <div class="space-y-1">
             <div class="flex items-center justify-between text-xs">
               <span class="text-[var(--muted-foreground)]">圆角半径 (R)</span>
@@ -989,6 +1022,15 @@
             </table>
           </div>
         </section>
+
+        <!-- Problem List -->
+        <section class="no-print bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+          <div class="px-4 py-2.5 border-b border-[var(--border)] flex items-center justify-between">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">問題清單 (Problem List)</h2>
+            <span class="text-xs text-[var(--muted-foreground)]">問題講明唔收埋：逐項寫點解同修法</span>
+          </div>
+          <div id="problem-list-body" class="divide-y divide-[var(--border)]"></div>
+        </section>
       </main>
     </div>
 
@@ -1053,6 +1095,15 @@
       showDims: true,
       showA4: true,
       showCal: true,
+      tileMargin: 10,
+      tileOrient: 'auto',
+      tileCal: true,
+      tilePage: true,
+      tileOverlap: true,
+      tileCross: true,
+      tileArrow: true,
+      tileNotch: true,
+      tileNet: false,
       zoom: 1.0,
     };
 
@@ -1788,7 +1839,10 @@
           },
         });
 
-        const tabW = sW + 4, tabL = 72;
+        const tabInset = Math.min(sa, 3.5);
+        // Tab width snapped so the short stitch side is a whole number of
+        // pitches (17mm at defaults gave 4.25mm spacing, +10.4% deviation).
+        const tabW = Math.max(sW + 1, Math.round((sW + 4 - 2 * tabInset) / pitch) * pitch + 2 * tabInset), tabL = 72;
         specs.push({
           w: tabL, h: tabW,
           make: (x, y) => ({
@@ -1797,7 +1851,7 @@
             note: '中线对摺包住 D 环，夹入围边两端接缝；矩形斩位直边为单一直线',
             path: roundedRectPath(x, y, tabL, tabW, 4),
             trimPath: null,
-            stitch: stitchSides(x, y, tabL, tabW, Math.min(sa, 3.5), pitch, ['top', 'right', 'bottom', 'left']),
+            stitch: stitchSides(x, y, tabL, tabW, tabInset, pitch, ['top', 'right', 'bottom', 'left']),
             foldLines: [{ x1: x + tabL / 2, y1: y, x2: x + tabL / 2, y2: y + tabW, label: '对摺线' }],
           }),
         });
@@ -2647,7 +2701,7 @@
           for (let i = 0; i <= nSide; i++) {
             const t = i / nSide;
             // Subtle S-curve from narrow waist at top to rounded pear belly at ~72% height
-            const swell = Math.sin(Math.pow(t, 1.35) * Math.PI * 0.72);
+            const swell = Math.max(Math.sin(Math.pow(t, 1.35) * Math.PI * 0.72), Math.pow(t, 6)); // reach belly width at bottom corner (no inward step)
             const hw = hwTop + (hwBelly - hwTop) * Math.max(0, swell);
             const y = yTop + t * (hBody - rBot - inset);
             leftPts.push({ x: cx - hw, y });
@@ -2876,6 +2930,231 @@
       } else if (['tote', 'bucket', 'clutch', 'crossbody', 'circlebag'].includes(state.design)) {
         return buildBagGeometry(T, m, R, pitch, trim);
       }
+    }
+
+    // ===== Problem list + A4 tiling =====
+    const TILE_OVERLAP = 10;
+    function tileLayout(w, h, margin, landscape) {
+      const pageW = landscape ? 297 : 210, pageH = landscape ? 210 : 297;
+      const uw = pageW - 2 * margin, uh = pageH - 2 * margin;
+      const cols = w <= uw ? 1 : 1 + Math.ceil((w - uw) / (uw - TILE_OVERLAP));
+      const rows = h <= uh ? 1 : 1 + Math.ceil((h - uh) / (uh - TILE_OVERLAP));
+      const offsetsX = [], offsetsY = [];
+      for (let c = 0; c < cols; c++) offsetsX.push(cols === 1 ? 0 : Math.min(c * (uw - TILE_OVERLAP), w - uw));
+      for (let r = 0; r < rows; r++) offsetsY.push(rows === 1 ? 0 : Math.min(r * (uh - TILE_OVERLAP), h - uh));
+      return { pageW, pageH, uw, uh, cols, rows, count: cols * rows, offsetsX, offsetsY, landscape };
+    }
+    function bestTile(w, h) {
+      const margin = Math.min(15, Math.max(5, state.tileMargin || 10));
+      if (state.tileOrient === 'portrait') return tileLayout(w, h, margin, false);
+      if (state.tileOrient === 'landscape') return tileLayout(w, h, margin, true);
+      const port = tileLayout(w, h, margin, false), land = tileLayout(w, h, margin, true);
+      return land.count < port.count ? land : port;
+    }
+    // Registration points in piece coordinates, numbered V (vertical seams)
+    // then H (horizontal seams). Adjacent sheets share the same point.
+    function tileCrossPoints(w, h, lay) {
+      const pts = []; let n = 0;
+      // Cross sits in the middle of the actual overlap zone; the other
+      // coordinate avoids the perpendicular overlap so each numbered point
+      // appears on exactly the two adjacent sheets.
+      const midAvoiding = (off, size, i, count) => {
+        let lo = off[i] + 5, hi = off[i] + size - 5;
+        if (i > 0) lo = Math.max(lo, off[i - 1] + size + 5);
+        if (i < count - 1) hi = Math.min(hi, off[i + 1] - 5);
+        return lo <= hi ? (lo + hi) / 2 : off[i] + size / 2;
+      };
+      for (let c = 0; c < lay.cols - 1; c++) {
+        const x = (lay.offsetsX[c] + lay.uw + lay.offsetsX[c + 1]) / 2;
+        for (let r = 0; r < lay.rows; r++) pts.push({ id: 'V' + (++n), x, y: midAvoiding(lay.offsetsY, lay.uh, r, lay.rows) });
+      }
+      for (let r = 0; r < lay.rows - 1; r++) {
+        const y = (lay.offsetsY[r] + lay.uh + lay.offsetsY[r + 1]) / 2;
+        for (let c = 0; c < lay.cols; c++) pts.push({ id: 'H' + (++n), x: midAvoiding(lay.offsetsX, lay.uw, c, lay.cols), y });
+      }
+      return pts;
+    }
+
+    function computeProblems(geo) {
+      const isA5 = state.design === 'a5binder';
+      const margin = isA5 ? state.a5Margin : state.seamMargin;
+      const pitch = isA5 ? state.a5Pitch : state.stitchPitch;
+      const out = [];
+      const add = (sev, title, why, fix) => out.push({ sev, title, why, fix });
+      // 1 seam margin
+      if (margin < 2.5) add('error', `縫線邊距 ${r2(margin)}mm 太細`, '斬孔太貼裁切邊，縫線容易撕裂皮邊。', '邊距加大到 3.5mm（常用值）或以上。');
+      else if (margin < 3) add('warn', `縫線邊距 ${r2(margin)}mm 偏細`, '薄皮或可，但厚皮縫線拉力集中。', '建議 3.5mm。');
+      else if (margin > 5) add('warn', `縫線邊距 ${r2(margin)}mm 偏大`, '縫份過寬，成品內側會頂起、袋口不貼。', '一般 3.5–4.5mm 已足夠。');
+      // 2/3 blade geometry (slanted/diamond only)
+      if (state.holeShape !== 'round') {
+        const proj = state.bladeLength * Math.cos(state.slantAngle * Math.PI / 180);
+        const ratio = proj / pitch * 100;
+        if (ratio > 85) add('error', `斬刃沿線投影佔斬距 ${r1(ratio)}%`, '相鄰斬孔幾乎連通，皮面會被斬穿成虛線。', '縮短刃長、加大斜角或加大斬距。');
+        else if (ratio > 70) add('warn', `斬刃沿線投影佔斬距 ${r1(ratio)}%`, '孔與孔之間皮橋太窄，拉力下易撕。', '投影控制在斬距 70% 以內。');
+        const edgeGap = margin - (state.bladeLength / 2) * Math.sin(state.slantAngle * Math.PI / 180);
+        if (edgeGap < 1.2) add('error', `斬刃端距皮邊只剩 ${r2(edgeGap)}mm`, '斬孔太貼邊，縫線會割開皮邊。', '加大邊距或縮短刃長／減斜角。');
+        else if (edgeGap < 1.8) add('warn', `斬刃端距皮邊 ${r2(edgeGap)}mm`, '皮邊餘量偏少。', '建議至少 1.8mm。');
+      }
+      // 4 actual pitch deviation (consecutive holes in same run)
+      let worst = 0, worstPart = '';
+      for (const part of geo.parts || []) {
+        if (!part.stitch || !part.stitch.pts) continue;
+        const pts = part.stitch.pts;
+        for (let i = 1; i < pts.length; i++) {
+          const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+          if (d < pitch * 0.5 || d > pitch * 1.8) continue;
+          const dev = Math.abs(d - pitch) / pitch * 100;
+          if (dev > worst) { worst = dev; worstPart = `${part.id} ${part.name}（實距 ${r2(d)}mm）`; }
+        }
+      }
+      if (state.design === 'watchstrap' && worst > 10) {
+        add('info', `表帶實配斬距偏差 ${r1(worst)}%（有意設計）`, '表帶斬距上限 3.38mm，避免窄帶上孔距過疏；與設定斬距不同屬有意。', '不需修正；如要跟設定斬距，調細斬距到 3.38mm 以下。');
+      } else if (worst > 10) {
+        add('warn', `實配斬距偏差 ${r1(worst)}%：${worstPart}`, '短邊整數分段令實際孔距偏離設定，縫合對位會逐孔漂移。', '微調該裁片尺寸或斬距，令邊長接近斬距整數倍。');
+      }
+      // 5 card slot inner width
+      if (['bifold', 'sleeve', 'accordion'].includes(state.design)) {
+        const inner = state.cardWidth + 2 * state.ease;
+        if (inner < 85.6) add('error', `卡位內寬 ${r1(inner)}mm < 卡寬 85.6mm`, '標準卡（85.6×53.98mm）放不入。', '加大卡寬設定或鬆量。');
+        else if (inner < 88) add('warn', `卡位內寬 ${r1(inner)}mm 偏緊`, '卡放入會刮邊，厚卡更難抽。', '內寬建議 ≥88mm。');
+      }
+      // 6 stitch rows too close on narrow strips (actual hole-row gap)
+      for (const part of geo.parts || []) {
+        if (!part.stitch || !part.stitch.pts || part.stitch.pts.length < 4) continue;
+        if (!/带|帶|挽|围边条|圍邊條/.test(part.name)) continue;
+        const horiz = part.w >= part.h;
+        if (Math.max(part.w, part.h) / Math.max(1, Math.min(part.w, part.h)) < 3) continue;
+        const vals = part.stitch.pts.map(pt => horiz ? pt.y : pt.x);
+        const gap = Math.max(...vals) - Math.min(...vals);
+        if (gap > 0 && gap < 6) add('warn', `${part.id} ${part.name} 兩列斬孔只距 ${r1(gap)}mm`, '兩邊縫線太近，皮條中間受力集中易撕。', '加寬皮條，或確認此窄條為有意設計。');
+      }
+      // 7 oversize pieces -> tiling sheet count
+      if (!isA5) {
+        for (const part of geo.parts || []) {
+          const lay = bestTile(part.w, part.h);
+          if (lay.count > 1) add('info', `${part.id} ${part.name} ${r1(part.w)}×${r1(part.h)}mm 超出 A4`, '單張 A4 放不下，絕不縮放（縮放會令版型失真）。', `用 A4 拼貼列印：共 ${lay.count} 張（${lay.rows} 行 × ${lay.cols} 列，${lay.landscape ? '橫向' : '直向'}），重疊 10mm 對編號十字貼合。`);
+        }
+      }
+      // 8 hardware close to stitch line
+      let hwMin = Infinity, hwName = '';
+      for (const part of geo.parts || []) {
+        if (!part.hardware || !part.stitch || !part.stitch.pts) continue;
+        for (const hw of part.hardware) {
+          if (hw.cx === undefined) continue;
+          for (const pt of part.stitch.pts) {
+            const d = Math.hypot(hw.cx - pt.x, hw.cy - pt.y);
+            if (d < hwMin) { hwMin = d; hwName = `${part.id} ${part.name}`; }
+          }
+        }
+      }
+      if (hwMin < 8) add('info', `五金／調節孔距斬孔最近 ${r1(hwMin)}mm（${hwName}）`, '打五金時留意不要壓到縫線。', '裝五金前先試位，或加大該裁片。');
+      if (!out.length) add('ok', '冇發現問題', '邊距、斬距、卡位、裁片尺寸等檢查全部通過。', '可以照常列印／切割。');
+      return out;
+    }
+
+    // Simplified part rendering for tiled pages (cut, stitch, holes, hardware).
+    function renderPartForTile(part, c, isLaser) {
+      const out = [];
+      out.push(`<path d="${part.path}" fill="${isLaser ? 'none' : '#ffffff'}" stroke="#000000" stroke-width="${isLaser ? 0.25 : 0.6}"/>`);
+      if (state.tileNet && part.stitch && part.stitch.d) {
+        const sa = (state.design === 'a5binder' ? state.a5Margin : state.seamMargin) + (state.trimAllowance || 0);
+        out.push(`<path d="${part.stitch.d}" fill="none" stroke="#4a5568" stroke-width="${r2(2 * sa)}" opacity="0.16"/>`);
+        out.push(`<path d="${part.stitch.d}" fill="none" stroke="#4a5568" stroke-width="0.35" stroke-dasharray="4 2"/>`);
+      }
+      if (part.trimPath) out.push(`<path d="${part.trimPath}" fill="none" stroke="#888888" stroke-width="0.3" stroke-dasharray="3 2"/>`);
+      (part.foldLines || []).forEach(f => {
+        out.push(`<line x1="${r2(f.x1)}" y1="${r2(f.y1)}" x2="${r2(f.x2)}" y2="${r2(f.y2)}" stroke="#888888" stroke-width="0.35" stroke-dasharray="6 3 1 3"/>`);
+      });
+      if (part.stitch && part.stitch.d && state.showHoles) {
+        out.push(`<path d="${part.stitch.d}" fill="none" stroke="${isLaser ? '#0000ff' : '#4a5568'}" stroke-width="0.3" stroke-dasharray="2 1.5"/>`);
+        part.stitch.pts.forEach(pt => out.push(holeShapeSVG(pt, isLaser)));
+      }
+      (part.hardware || []).forEach(hw => {
+        if (hw.type === 'circle') out.push(`<circle cx="${r2(hw.cx)}" cy="${r2(hw.cy)}" r="${r2(hw.r)}" fill="none" stroke="#000000" stroke-width="0.4"/>`);
+        else if (hw.type === 'slot') out.push(`<rect x="${r2(hw.cx - hw.w / 2)}" y="${r2(hw.cy - hw.h / 2)}" width="${r2(hw.w)}" height="${r2(hw.h)}" fill="none" stroke="#000000" stroke-width="0.4"/>`);
+        else if (hw.type === 'rect') out.push(`<rect x="${r2(hw.x)}" y="${r2(hw.y)}" width="${r2(hw.w)}" height="${r2(hw.h)}" fill="none" stroke="#000000" stroke-width="0.4"/>`);
+      });
+      return out.join('\n');
+    }
+
+    function generateTiledPages(geo) {
+      if (geo.traced) return [generateSVG(geo, true)];
+      const margin = Math.min(15, Math.max(5, state.tileMargin || 10));
+      const isLaser = state.mode === 'laser';
+      const pages = [];
+      for (const part of geo.parts) {
+        const lay = bestTile(part.w, part.h);
+        const crosses = tileCrossPoints(part.w, part.h, lay);
+        let n = 0;
+        for (let r = 0; r < lay.rows; r++) for (let col = 0; col < lay.cols; col++) {
+          n++;
+          const ox = lay.offsetsX[col], oy = lay.offsetsY[r];
+          const el = [];
+          el.push(`<rect x="0" y="0" width="${lay.pageW}" height="${lay.pageH}" fill="#ffffff"/>`);
+          el.push(`<defs><clipPath id="tileclip"><rect x="${margin}" y="${margin}" width="${lay.uw}" height="${lay.uh}"/></clipPath></defs>`);
+          el.push(`<rect x="${margin}" y="${margin}" width="${lay.uw}" height="${lay.uh}" fill="none" stroke="#cccccc" stroke-width="0.25"/>`);
+          el.push(`<g clip-path="url(#tileclip)"><g transform="translate(${r2(margin - ox - part.x)} ${r2(margin - oy - part.y)})">`);
+          el.push(renderPartForTile(part, null, isLaser));
+          // notches: edge midpoints of the piece bbox, depth 3mm (<= allowance)
+          if (state.tileNotch && lay.count > 1) {
+            const nx = part.x + part.w / 2, ny = part.y + part.h / 2, d = 3;
+            const notch = (x1, y1, x2, y2) => el.push(`<line x1="${r2(x1)}" y1="${r2(y1)}" x2="${r2(x2)}" y2="${r2(y2)}" stroke="#000000" stroke-width="0.5"/>`);
+            notch(nx, part.y, nx, part.y + d); notch(nx, part.y + part.h, nx, part.y + part.h - d);
+            notch(part.x, ny, part.x + d, ny); notch(part.x + part.w, ny, part.x + part.w - d, ny);
+          }
+          if (state.tileArrow) {
+            const cx = part.x + part.w / 2, cy = part.y + part.h / 2, horiz = part.w > part.h * 2;
+            const len = Math.min(40, Math.max(part.w, part.h) / 3);
+            if (horiz) el.push(`<path d="M ${r2(cx - len)} ${r2(cy)} L ${r2(cx + len)} ${r2(cy)} M ${r2(cx + len - 6)} ${r2(cy - 3)} L ${r2(cx + len)} ${r2(cy)} L ${r2(cx + len - 6)} ${r2(cy + 3)}" fill="none" stroke="#4a5568" stroke-width="0.4"/>`);
+            else el.push(`<path d="M ${r2(cx)} ${r2(cy + len)} L ${r2(cx)} ${r2(cy - len)} M ${r2(cx - 3)} ${r2(cy - len + 6)} L ${r2(cx)} ${r2(cy - len)} L ${r2(cx + 3)} ${r2(cy - len + 6)}" fill="none" stroke="#4a5568" stroke-width="0.4"/>`);
+          }
+          el.push('</g></g>');
+          // overlap strips
+          if (state.tileOverlap && lay.count > 1) {
+            const strip = (x, y, w, h) => el.push(`<rect x="${r2(x)}" y="${r2(y)}" width="${r2(w)}" height="${r2(h)}" fill="#4a5568" opacity="0.08" stroke="#4a5568" stroke-width="0.3" stroke-dasharray="4 3"/>`);
+            if (col < lay.cols - 1) { const ov = ox + lay.uw - lay.offsetsX[col + 1]; strip(margin + lay.uw - ov, margin, ov, lay.uh); }
+            if (col > 0) { const ov = lay.offsetsX[col - 1] + lay.uw - ox; strip(margin, margin, ov, lay.uh); }
+            if (r < lay.rows - 1) { const ov = oy + lay.uh - lay.offsetsY[r + 1]; strip(margin, margin + lay.uh - ov, lay.uw, ov); }
+            if (r > 0) { const ov = lay.offsetsY[r - 1] + lay.uh - oy; strip(margin, margin, lay.uw, ov); }
+          }
+          // registration crosses visible on this sheet
+          if (state.tileCross) {
+            for (const cp of crosses) {
+              if (cp.x < ox || cp.x > ox + lay.uw || cp.y < oy || cp.y > oy + lay.uh) continue;
+              const px = margin + cp.x - ox, py = margin + cp.y - oy;
+              el.push(`<path d="M ${r2(px - 6)} ${r2(py)} L ${r2(px + 6)} ${r2(py)} M ${r2(px)} ${r2(py - 6)} L ${r2(px)} ${r2(py + 6)}" stroke="#4a5568" stroke-width="0.4"/>`);
+              el.push(`<circle cx="${r2(px)}" cy="${r2(py)}" r="3.2" fill="none" stroke="#4a5568" stroke-width="0.3"/>`);
+              el.push(`<text x="${r2(px + 8)}" y="${r2(py - 4)}" font-family="Inter, Helvetica, sans-serif" font-size="5" fill="#4a5568">${cp.id}</text>`);
+            }
+          }
+          if (state.tilePage) {
+            el.push(`<text x="${margin}" y="${r2(margin - 3)}" font-family="Inter, Helvetica, sans-serif" font-size="5" fill="#000000">${part.id} ${part.name} ×${part.qty || 1} · ${n}/${lay.count} · R${r + 1}C${col + 1}</text>`);
+          }
+          if (state.tileArrow) {
+            el.push(`<path d="M ${r2(lay.pageW - margin)} ${r2(margin - 1)} L ${r2(lay.pageW - margin)} ${r2(margin - 7)} M ${r2(lay.pageW - margin - 2)} ${r2(margin - 5)} L ${r2(lay.pageW - margin)} ${r2(margin - 7)} L ${r2(lay.pageW - margin + 2)} ${r2(margin - 5)}" fill="none" stroke="#000000" stroke-width="0.4"/>`);
+          }
+          if (state.tileCal) {
+            const cy = lay.pageH - margin + 2;
+            el.push(`<rect x="${margin}" y="${r2(cy)}" width="50" height="5" fill="none" stroke="#000000" stroke-width="0.4"/>`);
+            el.push(`<text x="${margin + 52}" y="${r2(cy + 4)}" font-family="Inter, Helvetica, sans-serif" font-size="4" fill="#000000">50mm 校準（量度須為 50.0mm）</text>`);
+          }
+          pages.push(`<svg class="tile-page" xmlns="http://www.w3.org/2000/svg" width="${lay.pageW}mm" height="${lay.pageH}mm" viewBox="0 0 ${lay.pageW} ${lay.pageH}">\n${el.join('\n')}\n</svg>`);
+        }
+      }
+      return pages;
+    }
+    function generateTiledSVG(geo) {
+      const pages = generateTiledPages(geo);
+      if (pages.length === 1 && geo.traced) return pages[0];
+      let y = 0, maxW = 0; const nested = [];
+      for (const pg of pages) {
+        const m = pg.match(/width="([\d.]+)mm" height="([\d.]+)mm" viewBox="0 0 ([\d.]+) ([\d.]+)"/);
+        const w = parseFloat(m[3]), h = parseFloat(m[4]);
+        maxW = Math.max(maxW, w);
+        nested.push(pg.replace('<svg ', `<svg x="0" y="${r2(y)}" `));
+        y += h + 10;
+      }
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="${maxW}mm" height="${r2(y - 10)}mm" viewBox="0 0 ${maxW} ${r2(y - 10)}">\n${nested.join('\n')}\n</svg>`;
     }
 
     function generateSVG(geo, forExport = false) {
@@ -3199,7 +3478,23 @@
         }).join('');
       }
 
+      // Problem list (live; severity colours, why + fix per item)
+      const sevStyle = {
+        error: ['✕ 錯誤', '#b91c1c'], warn: ['⚠ 警告', '#b45309'],
+        info: ['ℹ 資訊', '#4a5568'], ok: ['✓ 通過', '#15803d']
+      };
+      $('problem-list-body').innerHTML = computeProblems(geo).map((pr) => `
+        <div class="px-4 py-2.5 flex gap-3">
+          <span class="text-xs font-bold whitespace-nowrap" style="color:${sevStyle[pr.sev][1]}">${sevStyle[pr.sev][0]}</span>
+          <div class="text-xs">
+            <div class="font-semibold">${pr.title}</div>
+            <div class="text-[var(--muted-foreground)]">點解：${pr.why}</div>
+            <div>修法：${pr.fix}</div>
+          </div>
+        </div>`).join('');
+
       window.__lastSVG = generateSVG(geo, true);
+      window.__lastGeo = geo;
     }
 
     function showToast(msg) {
@@ -3287,7 +3582,7 @@
       'clutchW', 'clutchH', 'clutchD', 'clutchFlapH',
       'crossW', 'crossH', 'crossD', 'crossFlapH', 'crossStrapLen', 'crossStrapW',
       'circleDia', 'circleDepth', 'circleStrapLen', 'circleStrapW',
-      'zoom'
+      'tileMargin', 'zoom'
     ];
     numInputs.forEach((id) => {
       $(id).addEventListener('input', (e) => {
@@ -3321,7 +3616,15 @@
       });
     });
 
-    [['opt-holes', 'showHoles'], ['opt-dims', 'showDims'], ['opt-a4', 'showA4'], ['opt-cal', 'showCal']].forEach(([id, key]) => {
+    $('tileOrient').addEventListener('change', (e) => {
+      state.tileOrient = e.target.value;
+      updateUI();
+    });
+
+    [['opt-holes', 'showHoles'], ['opt-dims', 'showDims'], ['opt-a4', 'showA4'], ['opt-cal', 'showCal'],
+     ['tile-cal', 'tileCal'], ['tile-page', 'tilePage'], ['tile-overlap', 'tileOverlap'],
+     ['tile-cross', 'tileCross'], ['tile-arrow', 'tileArrow'], ['tile-notch', 'tileNotch'],
+     ['tile-net', 'tileNet']].forEach(([id, key]) => {
       $(id).addEventListener('change', (e) => {
         state[key] = e.target.checked;
         updateUI();
@@ -3351,6 +3654,14 @@
       $('opt-dims').checked = DEFAULTS.showDims;
       $('opt-a4').checked = DEFAULTS.showA4;
       $('opt-cal').checked = DEFAULTS.showCal;
+      $('tileOrient').value = DEFAULTS.tileOrient;
+      $('tile-cal').checked = DEFAULTS.tileCal;
+      $('tile-page').checked = DEFAULTS.tilePage;
+      $('tile-overlap').checked = DEFAULTS.tileOverlap;
+      $('tile-cross').checked = DEFAULTS.tileCross;
+      $('tile-arrow').checked = DEFAULTS.tileArrow;
+      $('tile-notch').checked = DEFAULTS.tileNotch;
+      $('tile-net').checked = DEFAULTS.tileNet;
       updateUI();
       showToast('已重置默认参数');
     });
@@ -3393,7 +3704,33 @@
       showToast('已导出参数 JSON');
     });
 
-    $('btn-print').addEventListener('click', () => window.print());
+    $('btn-download-tiled').addEventListener('click', () => {
+      const geo = window.__lastGeo || buildGeometry();
+      const blob = new Blob([generateTiledSVG(geo)], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `leather-${state.design}-A4-tiled.svg`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('已下载 A4 拼贴 SVG（1:1 分张）');
+    });
+
+    $('btn-print').addEventListener('click', () => {
+      const geo = window.__lastGeo || buildGeometry();
+      const oversize = !geo.traced && geo.parts.some((part) => bestTile(part.w, part.h).count > 1);
+      if (!oversize) { window.print(); return; }
+      // Oversize pieces: print tiled A4 pages (1:1, never scaled), then restore preview.
+      const host = $('svg-host');
+      const original = host.innerHTML;
+      host.innerHTML = generateTiledPages(geo).join('\n');
+      const restore = () => { host.innerHTML = original; window.removeEventListener('afterprint', restore); };
+      window.addEventListener('afterprint', restore);
+      window.print();
+      setTimeout(restore, 1000);
+    });
 
     window.addEventListener('themechange', updateUI);
     updateUI();
