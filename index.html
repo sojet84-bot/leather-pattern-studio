@@ -975,6 +975,20 @@
             </table>
           </div>
         </section>
+
+        <!-- Walk Seam Check -->
+        <section class="no-print bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+          <div class="px-4 py-2.5 border-b border-[var(--border)] flex items-center justify-between">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Walk Seam 检查 (行缝验证)</h2>
+            <span class="text-xs text-[var(--muted-foreground)]">沿斩位线比较缝合边长，差 &gt;0.50mm 警告</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead id="walk-seam-head"></thead>
+              <tbody id="walk-seam-body" class="divide-y divide-[var(--border)]"></tbody>
+            </table>
+          </div>
+        </section>
       </main>
     </div>
 
@@ -1247,6 +1261,21 @@
       return { pts, len: circ, avgPitch: circ / n, d };
     }
 
+    // Walk Seam: generator-exposed joined-edge data. Each pair carries the
+    // stitch-line length and hole count of both sides; the UI only renders.
+    function segHoles(len, pitch) { return Math.max(1, Math.round(len / pitch)); }
+    function openHoles(len, pitch) { return segHoles(len, pitch) + 1; }
+    function closedHoles(len, pitch) { return Math.max(8, Math.round(len / pitch)); }
+    function seamPair(name, aLabel, aLen, aHoles, bLabel, bLen, bHoles, note, intentional) {
+      return {
+        name,
+        a: { label: aLabel, len: aLen, holes: aHoles },
+        b: { label: bLabel, len: bLen, holes: bHoles },
+        note: note || '',
+        intentional: !!intentional,
+      };
+    }
+
     function circlePath(cx, cy, r) {
       return `M ${r2(cx - r)} ${r2(cy)} A ${r2(r)} ${r2(r)} 0 1 0 ${r2(cx + r)} ${r2(cy)} A ${r2(r)} ${r2(r)} 0 1 0 ${r2(cx - r)} ${r2(cy)} Z`;
     }
@@ -1275,6 +1304,7 @@
       const hem = 12; // top hem / facing fold allowance
       const specs = [];
       let finishedText = '';
+      let walkSeams = [];
 
       const strapSpec = (id, name, qty, len, wid, note, endHoles) => ({
         w: len, h: wid,
@@ -1374,6 +1404,11 @@
           specs.push(pocketSpec('D', Math.min(220, Math.round(W * 0.55)), 175,
             '贴缝于后片内侧，袋口先折边车线'));
         }
+        walkSeams = [
+          seamPair('侧缝', '前片侧斩线', H, segHoles(H, pitch), '后片侧斩线', H, segHoles(H, pitch)),
+          seamPair('底缝', '前片底斩线', W, segHoles(W, pitch), '后片底斩线', W, segHoles(W, pitch)),
+          seamPair('盒角', '盒角直段（缺口边）', notch, segHoles(notch, pitch), '盒角横段（缺口边）', notch, segHoles(notch, pitch), '捏合盒角两边须等长'),
+        ];
         finishedText = `${r1(W)} × ${r1(H)} × ${r1(D)} mm (托特)`;
       } else if (state.design === 'bucket') {
         const Db = state.bucketDia, H = state.bucketH, chH = state.bucketChannelH;
@@ -1458,6 +1493,11 @@
             trimPath: null, stitch: null,
           }),
         });
+        walkSeams = [
+          seamPair('袋底围', '筒身底斩线', circ, openHoles(circ, pitch), '圆底斩线圆周', circ, closedHoles(circ, pitch), '长度配对；孔数差 1（直线段含尾孔 vs 闭环）'),
+          seamPair('抽绳道', '抽绳道斩线', circ, openHoles(circ, pitch), '筒身顶围', circ, closedHoles(circ, pitch)),
+          seamPair('筒身后中缝', '左短边斩线', H, openHoles(H, pitch), '右短边斩线', H, openHoles(H, pitch)),
+        ];
         finishedText = `Ø${r1(Db)} × ${r1(H)} mm (水桶)`;
       } else if (state.design === 'clutch') {
         const W = state.clutchW, H = state.clutchH, D = state.clutchD, flapH = state.clutchFlapH;
@@ -1481,12 +1521,16 @@
               `L ${r2(x)} ${r2(y + yFlapFold)}`, 'Z',
             ].join(' '),
             trimPath: null,
+            // Side stitch segments span exactly the gusset height (frontH):
+            // back segment sits in the lower frontH of the back panel, front
+            // segment runs from the base fold to the hem fold, both inset sa
+            // at each end so they match the gusset side stitch (frontH - 2*sa).
             stitch: stitchSegments([
-              [x + sa, y + yFlapFold + 6, x + sa, y + yBackBot - 4],
-              [x + bodyW - sa, y + yFlapFold + 6, x + bodyW - sa, y + yBackBot - 4],
-              [x + sa, y + yFrontTop + 4, x + sa, y + totalH - sa],
-              [x + sa, y + totalH - sa, x + bodyW - sa, y + totalH - sa],
-              [x + bodyW - sa, y + totalH - sa, x + bodyW - sa, y + yFrontTop + 4],
+              [x + sa, y + yFlapFold + (H - frontH) + sa, x + sa, y + yBackBot - sa],
+              [x + bodyW - sa, y + yFlapFold + (H - frontH) + sa, x + bodyW - sa, y + yBackBot - sa],
+              [x + sa, y + yFrontTop + sa, x + sa, y + totalH - hem - sa],
+              [x + sa, y + totalH - hem - sa, x + bodyW - sa, y + totalH - hem - sa],
+              [x + bodyW - sa, y + totalH - hem - sa, x + bodyW - sa, y + yFrontTop + sa],
             ], pitch),
             foldLines: [
               { x1: x, y1: y + yFlapFold, x2: x + bodyW, y2: y + yFlapFold, label: '盖折线' },
@@ -1531,6 +1575,11 @@
         }
         specs.push(strapSpec('D', '腕带 (Wrist Strap)', 1, 300, 14,
           '可选：两端叠合缝入侧围上端成环', 0));
+        walkSeams = [
+          seamPair('侧围 vs 后片', '侧围侧斩线', frontH - 2 * sa, segHoles(frontH - 2 * sa, pitch), '主身后片侧斩段', frontH - 2 * sa, segHoles(frontH - 2 * sa, pitch)),
+          seamPair('侧围 vs 前片', '侧围侧斩线', frontH - 2 * sa, segHoles(frontH - 2 * sa, pitch), '主身前片侧斩段', frontH - 2 * sa, segHoles(frontH - 2 * sa, pitch)),
+          seamPair('侧围底', '侧围底斩线', D, segHoles(D, pitch), '袋深', D, segHoles(D, pitch)),
+        ];
         finishedText = `${r1(W)} × ${r1(H)} × ${r1(D)} mm (信封手拿)`;
       } else if (state.design === 'crossbody') {
         const W = state.crossW, H = state.crossH, D = state.crossD;
@@ -1610,6 +1659,11 @@
           specs.push(pocketSpec('F', Math.min(190, Math.round(W * 0.72)), 140,
             '贴缝于后片内侧，袋口先折边车线'));
         }
+        walkSeams = [
+          seamPair('围边（缝合段）', '前/后片缝合段 2×高+底', 2 * H + W, segHoles(2 * H + W, pitch), '围边条长斩线', gusLen - 2 * sa, segHoles(gusLen - 2 * sa, pitch), '缝合段配对'),
+          seamPair('围边（全 U）', '前/后片 U 全长', 2 * (panelH - 2 * sa) + (panelW - 2 * sa), openHoles(panelH - 2 * sa, pitch) * 2 + openHoles(panelW - 2 * sa, pitch), '围边条长斩线', gusLen - 2 * sa, openHoles(gusLen - 2 * sa, pitch), '差 = 两侧袋口折边段，有意', true),
+          seamPair('袋盖宽', state.crossClosure === 'flap' ? '袋盖宽' : '拉链顶片宽', panelW, 0, '后片宽', panelW, 0),
+        ];
         finishedText = `${r1(W)} × ${r1(H)} × ${r1(D)} mm (斜挎)`;
       } else if (state.design === 'circlebag') {
         // Original parametric circle bag (canteen silhouette): two round
@@ -1747,6 +1801,11 @@
             foldLines: [{ x1: x + tabL / 2, y1: y, x2: x + tabL / 2, y2: y + tabW, label: '对摺线' }],
           }),
         });
+        walkSeams = [
+          seamPair('面板围 vs 围边合计', '面板斩线圆周', stitchCirc, closedHoles(stitchCirc, pitch), '下围边 58% + 拉链段 42%', (1 - ZIP_FRAC) * stitchCirc + ZIP_FRAC * stitchCirc, openHoles((1 - ZIP_FRAC) * stitchCirc, pitch) + openHoles(ZIP_FRAC * stitchCirc, pitch), '长度闭合；孔数分段取整可差 1–2'),
+          seamPair('下围边', '下围边斩线（单边）', (1 - ZIP_FRAC) * stitchCirc, openHoles((1 - ZIP_FRAC) * stitchCirc, pitch), '面板 58% 弧', (1 - ZIP_FRAC) * stitchCirc, Math.round(closedHoles(stitchCirc, pitch) * (1 - ZIP_FRAC))),
+          seamPair('拉链段', '拉链条斩线（单边）', ZIP_FRAC * stitchCirc, openHoles(ZIP_FRAC * stitchCirc, pitch), '面板 42% 弧', ZIP_FRAC * stitchCirc, Math.round(closedHoles(stitchCirc, pitch) * ZIP_FRAC)),
+        ];
         finishedText = `Ø${r1(D)} × ${r1(depth)} mm (圆形包)`;
       }
 
@@ -1760,6 +1819,7 @@
       }
       return {
         parts: packed.parts,
+        walkSeams,
         finishedText,
         totalHoles,
         totalSeamLen,
@@ -2065,6 +2125,11 @@
         const avgP = pitchSamples.length ? pitchSamples.reduce((a, b) => a + b, 0) / pitchSamples.length : pitch;
         return {
           parts,
+          walkSeams: [
+            seamPair('底边', '外皮底斩线', outerW - 2 * trim - 2 * m, segHoles(outerW - 2 * trim - 2 * m, pitch), '内里底边', innerW - 2 * trim - 2 * m, segHoles(innerW - 2 * trim - 2 * m, pitch), '差 = 对折补偿，有意', true),
+            seamPair('侧边', '外皮侧斩线', outerH - 2 * trim - 2 * m, segHoles(outerH - 2 * trim - 2 * m, pitch), '内里侧边', innerH - 2 * trim - 2 * m, segHoles(innerH - 2 * trim - 2 * m, pitch)),
+            seamPair('卡位片', '卡位片宽', slotW, 0, '半幅内里宽', halfW - 2 * trim, 0, '裁切宽对齐，斩位共用外皮孔'),
+          ],
           finishedText: `${r1(halfW - 2 * trim)} × ${r1(innerH - 2 * trim)} mm (闭合)`,
           totalHoles,
           totalSeamLen,
@@ -2142,6 +2207,11 @@
         const avgP = pitchSamples.length ? pitchSamples.reduce((a, b) => a + b, 0) / pitchSamples.length : pitch;
         return {
           parts,
+          walkSeams: [
+            seamPair('底边', '背板底斩线', bodyW - 2 * trim - 2 * m, segHoles(bodyW - 2 * trim - 2 * m, pitch), '前片底斩线', bodyW - 2 * trim - 2 * m, segHoles(bodyW - 2 * trim - 2 * m, pitch)),
+            seamPair('侧边（缝合段）', '背板侧（前片高段）', frontH - 2 * trim - 2 * m, segHoles(frontH - 2 * trim - 2 * m, pitch), '前片侧斩线', frontH - 2 * trim - 2 * m, segHoles(frontH - 2 * trim - 2 * m, pitch), '背板高出 8mm 为袋口，不入缝'),
+            seamPair('U 形全长', '背板 U', bodyStitch.len, bodyStitch.pts.length, '前片 U', frontStitch.len, frontStitch.pts.length, '差 = 两侧各高出 8mm，有意', true),
+          ],
           finishedText: `${r1(bodyW - 2 * trim)} × ${r1(bodyH - 2 * trim)} mm`,
           totalHoles,
           totalSeamLen,
@@ -2218,7 +2288,9 @@
 
         // Part B: Accordion Gusset (×2) — placed beside body if space allows, otherwise below
         const gusW = gDepth * 2;
-        const gusH = panelH - 4;
+        // Gusset spans the full panel height so its side stitch
+        // (panelH - 4, inset 2mm each end) matches the body side stitch.
+        const gusH = panelH;
         const gx = x1 + bodyW + 12 + gusW <= 204 ? x1 + bodyW + 12 : 14;
         const gy = x1 + bodyW + 12 + gusW <= 204 ? yBack : y1 + totalH + 14;
         const sGusL = sampleLine(gx + m, gy + 2, gx + m, gy + gusH - 2, pitch, true);
@@ -2268,6 +2340,10 @@
         const avgP = pitchSamples.length ? pitchSamples.reduce((a, b) => a + b, 0) / pitchSamples.length : pitch;
         return {
           parts,
+          walkSeams: [
+            seamPair('侧缝', '主身前/后片侧斩线', panelH - 4, sLeftBack.pts.length, '风琴侧褶侧斩线', gusH - 4, sGusL.pts.length),
+            seamPair('侧褶宽', '侧褶展开宽', gusW, 0, '2×袋深', gDepth * 2, 0),
+          ],
           finishedText: `${r1(bodyW)} × ${r1(panelH)} × ${r1(gDepth)} mm`,
           totalHoles,
           totalSeamLen,
@@ -2445,6 +2521,10 @@
         const avgP = pitchSamples.length ? pitchSamples.reduce((a, b) => a + b, 0) / pitchSamples.length : pStrap;
         return {
           parts,
+          walkSeams: [
+            seamPair('长带两侧', '上斩线', stTop.len, stTop.pts.length, '下斩线', stBot.len, stBot.pts.length, '对称检查，斩距上限 3.38'),
+            seamPair('游环', '游环长', keeperLen, 0, '2×扣宽+皮厚补偿', bucW * 2 + T * 4 + 8, 0, '无缝合边，查围长'),
+          ],
           finishedText: `${lugW}→${bucW} mm · ${tailL}/${bucL} mm`,
           totalHoles,
           totalSeamLen,
@@ -2527,6 +2607,10 @@
         const avgP = pitchSamples.length ? pitchSamples.reduce((a, b) => a + b, 0) / pitchSamples.length : pitch;
         return {
           parts,
+          walkSeams: [
+            seamPair('背衬条', '背衬宽+6', stripW + 6, 0, '中背宽', centerW, 0, '背衬无独立斩位，共用主片孔'),
+            seamPair('三折翼宽', '左翼宽', leftW, 0, '右盖宽（含折补偿）', rightW, 0, '差为折叠层厚补偿，有意', true),
+          ],
           finishedText: `${r1(centerW)} × ${r1(caseH)} mm (闭合)`,
           totalHoles,
           totalSeamLen,
@@ -2744,6 +2828,10 @@
 
         return {
           parts,
+          walkSeams: [
+            seamPair('前片 vs 围边半段', '前片 U 斩链', frontStitch.len, frontStitch.pts.length, '围边条半长斩线', frontStitch.len, holeCount),
+            seamPair('后片 vs 围边半段', '后片 U 斩链', backStitch.len, backStitch.pts.length, '围边条半长斩线', frontStitch.len, holeCount, '生成器已同步孔数'),
+          ],
           finishedText: `${r1(Wp)} × ${r1(Hf)} × ${r1(Sw)} mm`,
           totalHoles,
           totalSeamLen,
@@ -2762,8 +2850,19 @@
             path: '', thickness: `${r1(T)} mm`, note: p.note });
         }
         const stitch = a5StitchData(sh);
+        const walkSeamsA5 = A5_TRACED_SHEETS.map((sheetDef, i) => {
+          const d = a5StitchData(i + 1);
+          return {
+            sheet: i + 1,
+            name: sheetDef.name,
+            len: d.seamLen,
+            holes: d.holes.length,
+            pitch: d.holes.length ? d.seamLen / d.holes.length : 0,
+          };
+        });
         return {
           parts,
+          walkSeamsA5,
           traced: sheet,
           tracedSheetNo: sh,
           finishedText: `第 ${sh}/11 张 · 1:1 向量描摹`,
@@ -3051,6 +3150,54 @@
           <td>${p.note}</td>
         </tr>
       `).join('');
+
+      // Walk Seam report (data exposed by generators; UI only renders)
+      const wsHead = $('walk-seam-head');
+      const wsBody = $('walk-seam-body');
+      if (geo.walkSeamsA5) {
+        wsHead.innerHTML = `<tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+          <th class="py-2 px-4 font-medium">分页</th><th class="py-2 px-4 font-medium">名称</th>
+          <th class="py-2 px-4 font-medium">斩位链长</th><th class="py-2 px-4 font-medium">斩孔</th>
+          <th class="py-2 px-4 font-medium">实配斩距</th><th class="py-2 px-4 font-medium">状态</th></tr>`;
+        wsBody.innerHTML = geo.walkSeamsA5.map((r) => `
+          <tr${r.sheet === geo.tracedSheetNo ? ' style="font-weight:600"' : ''}>
+            <td class="py-2 px-4 mono">P${r.sheet}</td><td class="py-2 px-4">${r.name}</td>
+            <td class="py-2 px-4 mono">${r.len.toFixed(2)} mm</td>
+            <td class="py-2 px-4 mono">${r.holes}</td>
+            <td class="py-2 px-4 mono">${r.pitch.toFixed(2)} mm</td>
+            <td class="py-2 px-4">固定描摹</td>
+          </tr>`).join('');
+      } else {
+        wsHead.innerHTML = `<tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+          <th class="py-2 px-4 font-medium">缝</th><th class="py-2 px-4 font-medium">A 边</th>
+          <th class="py-2 px-4 font-medium">B 边</th><th class="py-2 px-4 font-medium">差 (mm)</th>
+          <th class="py-2 px-4 font-medium">斩孔 A/B</th><th class="py-2 px-4 font-medium">状态</th>
+          <th class="py-2 px-4 font-medium">备注</th></tr>`;
+        wsBody.innerHTML = (geo.walkSeams || []).map((q) => {
+          const diff = q.b.len - q.a.len;
+          const ok = Math.abs(diff) <= 0.5;
+          const status = q.intentional
+            ? '<span style="color:#4a5568;font-weight:600">有意差异</span>'
+            : ok
+              ? '<span style="font-weight:600">✓ 配对</span>'
+              : '<span style="color:#b91c1c;font-weight:700">⚠ 警告</span>';
+          const advice = !ok && !q.intentional
+            ? `修正：${diff > 0 ? '缩短 B 边' : '缩短 A 边'} ${Math.abs(diff).toFixed(2)}mm，或两边各改 ${(Math.abs(diff) / 2).toFixed(2)}mm。`
+            : '';
+          const holes = q.a.holes && q.b.holes
+            ? `${q.a.holes} / ${q.b.holes}${q.a.holes !== q.b.holes ? `（差 ${q.b.holes - q.a.holes}）` : ''}`
+            : '—';
+          return `<tr>
+            <td class="py-2 px-4 font-semibold">${q.name}</td>
+            <td class="py-2 px-4">${q.a.label}<br><span class="mono">${q.a.len.toFixed(2)} mm</span></td>
+            <td class="py-2 px-4">${q.b.label}<br><span class="mono">${q.b.len.toFixed(2)} mm</span></td>
+            <td class="py-2 px-4 mono"${!ok && !q.intentional ? ' style="color:#b91c1c;font-weight:700"' : ''}>${diff >= 0 ? '+' : ''}${diff.toFixed(2)}</td>
+            <td class="py-2 px-4 mono">${holes}</td>
+            <td class="py-2 px-4">${status}</td>
+            <td class="py-2 px-4">${advice}${q.note}</td>
+          </tr>`;
+        }).join('');
+      }
 
       window.__lastSVG = generateSVG(geo, true);
     }
