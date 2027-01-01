@@ -839,6 +839,25 @@
           </div>
 
           <div class="space-y-2 pt-1" style="border-top:1px solid var(--border)">
+            <div class="text-xs font-semibold">線長計算 (Thread Length)</div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <label class="block space-y-1"><span class="text-xs text-[var(--muted-foreground)]">每層皮厚 mm</span>
+                <input id="threadThick" type="number" step="0.1" min="0.4" max="4" value="1.2" class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" /></label>
+              <label class="block space-y-1"><span class="text-xs text-[var(--muted-foreground)]">主要縫合層數</span>
+                <input id="threadLayers" type="number" step="1" min="1" max="6" value="3" class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" /></label>
+              <label class="block space-y-1"><span class="text-xs text-[var(--muted-foreground)]">每端回針數</span>
+                <input id="threadBack" type="number" step="1" min="0" max="6" value="3" class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" /></label>
+              <label class="block space-y-1"><span class="text-xs text-[var(--muted-foreground)]">收縮 take-up %</span>
+                <input id="threadTakeup" type="number" step="1" min="0" max="20" value="5" class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" /></label>
+              <label class="block space-y-1"><span class="text-xs text-[var(--muted-foreground)]">每端線尾 mm</span>
+                <input id="threadTail" type="number" step="10" min="0" max="200" value="80" class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" /></label>
+              <label class="block space-y-1"><span class="text-xs text-[var(--muted-foreground)]">安全餘量 %</span>
+                <input id="threadSafety" type="number" step="1" min="0" max="30" value="10" class="w-full px-2.5 py-1.5 text-xs mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" /></label>
+            </div>
+            <div class="text-xs text-[var(--muted-foreground)]">揀版型會帶入建議皮厚／層數；斬距共用上方控件。明細見下方「線長計算」。</div>
+          </div>
+
+          <div class="space-y-2 pt-1" style="border-top:1px solid var(--border)">
             <div class="text-xs font-semibold">A4 拼贴列印 (Tiling)</div>
             <div class="grid grid-cols-2 gap-2.5">
               <label class="block space-y-1">
@@ -1031,6 +1050,26 @@
           </div>
           <div id="problem-list-body" class="divide-y divide-[var(--border)]"></div>
         </section>
+
+        <!-- Thread Length -->
+        <section class="no-print bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+          <div class="px-4 py-2.5 border-b border-[var(--border)] flex items-center justify-between">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">線長計算 (Thread Length)</h2>
+            <span class="text-xs text-[var(--muted-foreground)]">每針 2×(斬距＋疊厚)，按縫線段計，接縫只計一次</span>
+          </div>
+          <div id="thread-summary" class="px-4 py-3 text-sm"></div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead><tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-2 px-4 font-medium">縫線段</th><th class="py-2 px-4 font-medium">縫長</th>
+                <th class="py-2 px-4 font-medium">層數</th><th class="py-2 px-4 font-medium">疊厚 t</th>
+                <th class="py-2 px-4 font-medium">針數</th><th class="py-2 px-4 font-medium">線長</th>
+              </tr></thead>
+              <tbody id="thread-body" class="divide-y divide-[var(--border)]"></tbody>
+            </table>
+          </div>
+          <div class="px-4 py-2.5 text-xs text-[var(--muted-foreground)]">A5 按 11 張斬位鏈逐張計，屬上限估算；拉鏈條假設手縫。</div>
+        </section>
       </main>
     </div>
 
@@ -1104,6 +1143,8 @@
       tileArrow: true,
       tileNotch: true,
       tileNet: false,
+      threadThick: 1.2, threadLayers: 3, threadBack: 3,
+      threadTakeup: 5, threadTail: 80, threadSafety: 10,
       zoom: 1.0,
     };
 
@@ -2975,6 +3016,113 @@
       return pts;
     }
 
+    // Thread length (saddle stitch): per stitch 2(p+t), t=layers*thick*0.9;
+    // per segment 2(p+t)*(stitches+2*backstitches)*(1+take-up)+2*tails.
+    // Segment lengths are derived live from generator part stitch lengths and
+    // Walk Seam data (joined seams counted once), never a hand-written table.
+    const THREAD_DEFAULTS = {
+      bifold: [1.2, 3], sleeve: [1.2, 2], accordion: [1.0, 2], watchstrap: [1.2, 2],
+      keycase: [1.4, 2], pearpouch: [1.4, 2], a5binder: [1.2, 2], tote: [1.6, 2],
+      bucket: [1.6, 2], clutch: [1.4, 2], crossbody: [1.6, 2], circlebag: [1.6, 2],
+    };
+    const THREAD_SEAMS = {
+      bifold: [{ name: '外皮周邊縫（連內里、卡位）', part: 'A', qty: 1, layers: 3 }],
+      sleeve: [{ name: 'U 形縫（前後片，連外卡袋）', part: 'A', qty: 1, layers: 2 }],
+      accordion: [{ name: '側褶縫', part: 'B', qty: 2, layers: 2 }],
+      watchstrap: [
+        { name: '長帶周邊縫', part: 'A', qty: 1, layers: 2 },
+        { name: '短帶周邊縫', part: 'B', qty: 1, layers: 2 }],
+      keycase: [{ name: '主片周邊縫', part: 'A', qty: 1, layers: 2 }],
+      pearpouch: [
+        { name: '前片 U 縫（連圍邊）', part: 'C', qty: 1, layers: 2 },
+        { name: '後片 U 縫（連圍邊）', part: 'B', qty: 1, layers: 2 }],
+      tote: [
+        { name: '主身側＋底縫', part: 'A', qty: 1, layers: 2 },
+        { name: '手挽兩邊縫', part: 'B', qty: 2, layers: 2 },
+        { name: '手挽固定片', part: 'C', qty: 4, layers: 3 },
+        { name: '內貼袋縫', part: 'D', qty: 1, layers: 2 }],
+      bucket: [
+        { name: '筒身側縫', walk: 2, qty: 1, layers: 2 },
+        { name: '袋底圍縫', walk: 0, qty: 1, layers: 2 },
+        { name: '抽繩道縫', walk: 1, qty: 1, layers: 2 },
+        { name: '肩帶兩邊縫', part: 'D', qty: 1, layers: 2 },
+        { name: 'D 環固定片', part: 'E', qty: 2, layers: 3 }],
+      clutch: [
+        { name: '側圍縫', part: 'B', qty: 2, layers: 2 },
+        { name: '袋蓋邊裝飾縫', part: 'A', minusWalk: 0, minusQty: 2, qty: 1, layers: 1 },
+        { name: '內卡位片縫', part: 'C', qty: 1, layers: 2 },
+        { name: '腕帶兩邊縫', part: 'D', qty: 1, layers: 2 }],
+      crossbody: [
+        { name: '前片－圍邊縫', part: 'A', qty: 1, layers: 2 },
+        { name: '後片－圍邊縫', part: 'A', qty: 1, layers: 2 },
+        { name: '袋蓋／拉鏈頂片邊縫', part: 'C', qty: 1, layers: 2 },
+        { name: '肩帶兩邊縫', part: 'D', qty: 1, layers: 2 },
+        { name: 'D 環固定片', part: 'E', qty: 2, layers: 3 },
+        { name: '內貼袋縫', part: 'F', qty: 1, layers: 2 }],
+      circlebag: [
+        { name: '前片－圍邊縫', part: 'A', qty: 1, layers: 2 },
+        { name: '後片－圍邊縫', part: 'B', qty: 1, layers: 2 },
+        { name: '拉鏈條縫', part: 'D', qty: 2, layers: 2 },
+        { name: '內貼袋縫', part: 'E', qty: 1, layers: 2 },
+        { name: '肩帶兩邊縫', part: 'F', qty: 1, layers: 2 },
+        { name: 'D 環固定片', part: 'G', qty: 2, layers: 3 }],
+    };
+    function threadDiameter(pitch) {
+      const pts = [[2.7, 0.30, 0.40], [3.38, 0.45, 0.55], [3.85, 0.50, 0.60], [5.0, 0.70, 0.90]];
+      let lo, hi;
+      if (pitch <= pts[0][0]) { lo = pts[0][1]; hi = pts[0][2]; }
+      else if (pitch >= pts[3][0]) { lo = pts[3][1]; hi = pts[3][2]; }
+      else for (let i = 0; i < 3; i++) {
+        const a = pts[i], b = pts[i + 1];
+        if (pitch >= a[0] && pitch <= b[0]) {
+          const f = (pitch - a[0]) / (b[0] - a[0]);
+          lo = a[1] + f * (b[1] - a[1]); hi = a[2] + f * (b[2] - a[2]);
+        }
+      }
+      return [lo, hi];
+    }
+    function computeThread(geo) {
+      const pitch = state.design === 'a5binder' ? state.a5Pitch : state.stitchPitch;
+      const defLayers = (THREAD_DEFAULTS[state.design] || [1.2, 2])[1];
+      const layerDelta = state.threadLayers - defLayers;
+      let specs;
+      if (state.design === 'a5binder' && geo.walkSeamsA5) {
+        specs = geo.walkSeamsA5.map((r) => ({ name: `P${r.sheet} ${r.name}`, len: r.len, qty: 1, layers: 2 }));
+      } else {
+        specs = (THREAD_SEAMS[state.design] || []).map((s) => {
+          let len = 0;
+          if (s.part) {
+            const part = (geo.parts || []).find((q) => q.id === s.part);
+            if (!part || !part.stitch) return null;
+            len = part.stitch.len;
+          } else if (s.walk !== undefined) {
+            const w = (geo.walkSeams || [])[s.walk];
+            if (!w) return null;
+            len = w.a.len;
+          }
+          if (s.minusWalk !== undefined) {
+            const w = (geo.walkSeams || [])[s.minusWalk];
+            if (w) len -= (s.minusQty || 1) * w.a.len;
+          }
+          return len > 0 ? { name: s.name, len, qty: s.qty, layers: s.layers } : null;
+        }).filter(Boolean);
+      }
+      const rows = specs.map((s) => {
+        const layers = Math.max(1, s.layers + layerDelta);
+        const stitches = Math.max(1, Math.round(s.len / pitch));
+        const t = layers * state.threadThick * 0.9;
+        const per = 2 * (pitch + t);
+        const thread = (per * (stitches + 2 * state.threadBack) * (1 + state.threadTakeup / 100)
+          + 2 * state.threadTail) * s.qty;
+        return { ...s, layers, stitches, t, thread };
+      });
+      const thread = rows.reduce((sum, r) => sum + r.thread, 0);
+      const seamLen = rows.reduce((sum, r) => sum + r.len * r.qty, 0);
+      const stitches = rows.reduce((sum, r) => sum + r.stitches * r.qty, 0);
+      const cut = Math.ceil(thread * (1 + state.threadSafety / 100) / 50) * 50;
+      return { rows, thread, seamLen, stitches, cut, naive: 4 * seamLen, pitch, dia: threadDiameter(pitch) };
+    }
+
     function computeProblems(geo) {
       const isA5 = state.design === 'a5binder';
       const margin = isA5 ? state.a5Margin : state.seamMargin;
@@ -3400,11 +3548,11 @@
 
       // Stats
       const totalPieces = geo.parts.reduce((s, p) => s + p.qty, 0);
-      const estThreadCm = Math.round((geo.totalSeamLen * 3.6 + 150) / 10);
+      const threadCalc = computeThread(geo);
       $('stat-finished').textContent = geo.finishedText;
       $('stat-parts').textContent = `${geo.parts.length} 款 / ${totalPieces} 片`;
       $('stat-holes').textContent = `${geo.totalHoles} 孔 / ${r2(geo.avgPitch)}mm`;
-      $('stat-thread').textContent = `≈ ${estThreadCm} cm`;
+      $('stat-thread').textContent = `剪 ${(threadCalc.cut / 1000).toFixed(2)} m`;
 
       // Render SVG
       const svgMarkup = generateSVG(geo, false);
@@ -3493,6 +3641,24 @@
           </div>
         </div>`).join('');
 
+      // Thread length summary + per-segment breakdown
+      const fmtM = (mm) => mm >= 1000 ? `${(mm / 1000).toFixed(2)} m` : `${Math.round(mm)} mm`;
+      const diffPct = threadCalc.naive > 0 ? (threadCalc.thread / threadCalc.naive - 1) * 100 : 0;
+      $('thread-summary').innerHTML =
+        `總線長 <strong class="mono">${fmtM(threadCalc.thread)}</strong>（縫長 ${(threadCalc.seamLen / 1000).toFixed(2)} m，${threadCalc.stitches} 針）` +
+        ` · 建議剪線 <strong class="mono">${fmtM(threadCalc.cut)}</strong>（連 ${state.threadSafety}% 安全餘量，向上取整 5 cm）` +
+        ` · 建議線徑 <strong class="mono">${threadCalc.dia[0].toFixed(2)}–${threadCalc.dia[1].toFixed(2)} mm</strong>（斬距 ${threadCalc.pitch.toFixed(2)} mm）` +
+        `<div class="text-xs text-[var(--muted-foreground)] mt-1">4 倍法則估 ${fmtM(threadCalc.naive)}，本公式${diffPct >= 0 ? '多' : '少'} ${Math.abs(diffPct).toFixed(1)}%（4 倍只喺斬距 ≈ 疊厚時成立；細件回針同線尾開銷佔比大）。</div>`;
+      $('thread-body').innerHTML = threadCalc.rows.map((r) => `
+        <tr>
+          <td class="py-2 px-4">${r.name}${r.qty > 1 ? ` × ${r.qty}` : ''}</td>
+          <td class="py-2 px-4 mono">${r.len.toFixed(0)} mm</td>
+          <td class="py-2 px-4 mono">${r.layers}</td>
+          <td class="py-2 px-4 mono">${r.t.toFixed(2)} mm</td>
+          <td class="py-2 px-4 mono">${r.stitches}</td>
+          <td class="py-2 px-4 mono">${fmtM(r.thread)}</td>
+        </tr>`).join('');
+
       window.__lastSVG = generateSVG(geo, true);
       window.__lastGeo = geo;
     }
@@ -3509,6 +3675,13 @@
     document.querySelectorAll('.design-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.design = btn.dataset.design;
+        const td = THREAD_DEFAULTS[state.design];
+        if (td) {
+          state.threadThick = td[0];
+          state.threadLayers = td[1];
+          $('threadThick').value = td[0];
+          $('threadLayers').value = td[1];
+        }
         updateUI();
       });
     });
@@ -3582,7 +3755,8 @@
       'clutchW', 'clutchH', 'clutchD', 'clutchFlapH',
       'crossW', 'crossH', 'crossD', 'crossFlapH', 'crossStrapLen', 'crossStrapW',
       'circleDia', 'circleDepth', 'circleStrapLen', 'circleStrapW',
-      'tileMargin', 'zoom'
+      'tileMargin', 'zoom',
+      'threadThick', 'threadLayers', 'threadBack', 'threadTakeup', 'threadTail', 'threadSafety'
     ];
     numInputs.forEach((id) => {
       $(id).addEventListener('input', (e) => {
