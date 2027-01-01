@@ -445,7 +445,7 @@
               </label>
             </div>
             <div class="text-xs text-[var(--muted-foreground)]">
-              围边条孔数自动对齐前/后片 U 型弧长（原图参考：61 孔）
+              围边条孔数自动对齐前/后片 U 型弧长（原图参考：61 孔）。竖款原圖建議斬距 <strong>4.0mm</strong>（工藝區可改，全域預設仍 3.85mm）；原圖圍邊條左右孔形不同（左圓孔、右斜平斬），本工具孔形全款統一。尺寸源自用戶 A4 圖紙量度，光柵圖精度約 ±0.5–1.0mm
             </div>
           </div>
 
@@ -3240,10 +3240,12 @@
             con('排扣位置比例', '見生成器', '待逐行核實', 'A')];
         case 'pearpouch':
           return [...craft,
-            inp('pearWidth', s.pearWidth, '源自用戶 A4 圖紙量度（有來源）', 'A,B,C'),
-            inp('pearFrontH', s.pearFrontH, '源自用戶 A4 圖紙量度（有來源）', 'A'),
-            inp('pearBackH', s.pearBackH, '源自用戶 A4 圖紙量度（有來源）', 'B'),
-            inp('pearStripW', s.pearStripW, '圍邊條寬，源自圖紙', 'C'),
+            inp('pearWidth', s.pearWidth, '源自用戶 A4 圖紙量度（有來源，光柵精度 ±0.5–1.0mm）', 'A,B,C'),
+            inp('pearFrontH', s.pearFrontH, '源自用戶 A4 圖紙量度（有來源，光柵精度 ±0.5–1.0mm）', 'A'),
+            inp('pearBackH', s.pearBackH, '源自用戶 A4 圖紙量度（有來源，光柵精度 ±0.5–1.0mm）', 'B'),
+            inp('pearStripW', s.pearStripW, '圍邊條寬，源自用戶 A4 圖紙量度（±0.5–1.0mm）', 'C'),
+            con('建議斬距（豎款原圖）', 4.0, '原圖圍邊條量度 4.00mm；全域預設仍 3.85mm，工藝區可改', 'A,B,C', false),
+            con('圍邊條孔形（原圖）', '左圓孔／右斜平斬', '原圖左右孔形不同；本工具孔形全款統一，逐邊孔形未實作', 'C', false),
             der('圍邊長', 'U 形斬線長', 'front/back U chain length', '圍邊跟面板斬線同步（Walk Seam 驗證）', 'C')];
         case 'a5binder':
           return [
