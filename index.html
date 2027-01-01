@@ -1032,7 +1032,7 @@
         <section class="no-print bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
           <div class="px-4 py-2.5 border-b border-[var(--border)] flex items-center justify-between">
             <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Walk Seam 检查 (行缝验证)</h2>
-            <span class="text-xs text-[var(--muted-foreground)]">沿斩位线比较缝合边长，差 &gt;0.50mm 警告</span>
+            <span class="text-xs text-[var(--muted-foreground)]">沿斩位线比较缝合边长（差 &gt;0.50mm 警告）同逐孔位置（漂移 &gt;1mm 警告、&gt;半斬距錯誤）</span>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-xs text-left border-collapse">
@@ -1384,6 +1384,22 @@
         note: note || '',
         intentional: !!intentional,
       };
+    }
+
+    // Hole alignment: length equality does not guarantee hole-by-hole
+    // alignment. Infer open (end hole included) vs closed-loop runs from
+    // hole count vs len/pitch, derive each side's actual pitch, and report
+    // max positional drift along the seam. Check only; never alters geometry.
+    function holeAlignment(q, pitch) {
+      const side = (x) => {
+        if (!x.holes) return { ap: 0, type: 'none' };
+        const open = Math.abs((x.holes - 1) - x.len / pitch) < Math.abs(x.holes - x.len / pitch);
+        return { ap: open ? x.len / (x.holes - 1) : x.len / x.holes, type: open ? 'open' : 'closed' };
+      };
+      const a = side(q.a), b = side(q.b);
+      const n = Math.min(q.a.holes, q.b.holes);
+      const drift = (a.ap && b.ap && n > 1) ? Math.abs(a.ap - b.ap) * (n - 1) : 0;
+      return { holeDiff: q.b.holes - q.a.holes, drift, aType: a.type, bType: b.type };
     }
 
     function circlePath(cx, cy, r) {
@@ -3392,6 +3408,15 @@
         }
       }
       if (hwMin < 8) add('info', `五金／調節孔距斬孔最近 ${r1(hwMin)}mm（${hwName}）`, '打五金時留意不要壓到縫線。', '裝五金前先試位，或加大該裁片。');
+      // 9 hole alignment along joined seams (check only; generators unchanged)
+      for (const q of geo.walkSeams || []) {
+        if (q.intentional || !q.a.holes || !q.b.holes) continue;
+        const ha = holeAlignment(q, pitch);
+        const fix = 'Match Stitch：目標邊孔數跟參考邊原樣套用，唔分段重新取整；或縫合時逐段對位分散偏差。';
+        if (ha.drift > pitch / 2) add('error', `孔位漂移 ${ha.drift.toFixed(2)}mm（${q.name}，孔數 ${q.a.holes}/${q.b.holes}）`, '長度相等但逐孔位置沿縫線累積錯位，超過半格斬距，縫到尾孔對唔齊。', fix);
+        else if (ha.drift > 1) add('warn', `孔位漂移 ${ha.drift.toFixed(2)}mm（${q.name}，孔數 ${q.a.holes}/${q.b.holes}）`, '逐孔位置有累積偏差，縫合對位要留意。', fix);
+        else if (ha.holeDiff !== 0) add('warn', `接縫孔數差 ${ha.holeDiff > 0 ? '+' : ''}${ha.holeDiff}（${q.name}，孔數 ${q.a.holes}/${q.b.holes}，漂移 ${ha.drift.toFixed(2)}mm）`, '兩邊孔數唔同（常見：直線段含尾孔 vs 閉環，尾孔同首孔重疊）；漂移細屬可接受，但要標明。', fix);
+      }
       if (!out.length) add('ok', '冇發現問題', '邊距、斬距、卡位、裁片尺寸等檢查全部通過。', '可以照常列印／切割。');
       return out;
     }
@@ -3794,28 +3819,37 @@
         wsHead.innerHTML = `<tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
           <th class="py-2 px-4 font-medium">缝</th><th class="py-2 px-4 font-medium">A 边</th>
           <th class="py-2 px-4 font-medium">B 边</th><th class="py-2 px-4 font-medium">差 (mm)</th>
-          <th class="py-2 px-4 font-medium">斩孔 A/B</th><th class="py-2 px-4 font-medium">状态</th>
+          <th class="py-2 px-4 font-medium">斩孔 A/B</th><th class="py-2 px-4 font-medium">孔數差</th>
+          <th class="py-2 px-4 font-medium">最大漂移 (mm)</th><th class="py-2 px-4 font-medium">状态</th>
           <th class="py-2 px-4 font-medium">备注</th></tr>`;
         wsBody.innerHTML = (geo.walkSeams || []).map((q) => {
           const diff = q.b.len - q.a.len;
           const ok = Math.abs(diff) <= 0.5;
+          const pitchNow = state.design === 'a5binder' ? state.a5Pitch : state.stitchPitch;
+          const ha = holeAlignment(q, pitchNow);
+          const driftBad = !q.intentional && q.a.holes && q.b.holes && ha.drift > pitchNow / 2;
+          const driftWarn = !q.intentional && q.a.holes && q.b.holes && (ha.drift > 1 || ha.holeDiff !== 0);
           const status = q.intentional
             ? '<span style="color:#4a5568;font-weight:600">有意差异</span>'
-            : ok
-              ? '<span style="font-weight:600">✓ 配对</span>'
-              : '<span style="color:#b91c1c;font-weight:700">⚠ 警告</span>';
+            : driftBad
+              ? '<span style="color:#b91c1c;font-weight:700">✕ 孔位錯誤</span>'
+              : !ok || driftWarn
+                ? '<span style="color:#b45309;font-weight:700">⚠ 警告</span>'
+                : '<span style="font-weight:600">✓ 配对</span>';
           const advice = !ok && !q.intentional
             ? `修正：${diff > 0 ? '缩短 B 边' : '缩短 A 边'} ${Math.abs(diff).toFixed(2)}mm，或两边各改 ${(Math.abs(diff) / 2).toFixed(2)}mm。`
             : '';
-          const holes = q.a.holes && q.b.holes
-            ? `${q.a.holes} / ${q.b.holes}${q.a.holes !== q.b.holes ? `（差 ${q.b.holes - q.a.holes}）` : ''}`
-            : '—';
+          const holes = q.a.holes && q.b.holes ? `${q.a.holes} / ${q.b.holes}` : '—';
+          const holeDiffTxt = q.a.holes && q.b.holes ? `${ha.holeDiff > 0 ? '+' : ''}${ha.holeDiff}` : '—';
+          const driftTxt = q.a.holes && q.b.holes ? ha.drift.toFixed(2) : '—';
           return `<tr>
             <td class="py-2 px-4 font-semibold">${q.name}</td>
             <td class="py-2 px-4">${q.a.label}<br><span class="mono">${q.a.len.toFixed(2)} mm</span></td>
             <td class="py-2 px-4">${q.b.label}<br><span class="mono">${q.b.len.toFixed(2)} mm</span></td>
             <td class="py-2 px-4 mono"${!ok && !q.intentional ? ' style="color:#b91c1c;font-weight:700"' : ''}>${diff >= 0 ? '+' : ''}${diff.toFixed(2)}</td>
             <td class="py-2 px-4 mono">${holes}</td>
+            <td class="py-2 px-4 mono"${driftWarn || driftBad ? ' style="color:#b45309;font-weight:700"' : ''}>${holeDiffTxt}</td>
+            <td class="py-2 px-4 mono"${driftBad ? ' style="color:#b91c1c;font-weight:700"' : driftWarn ? ' style="color:#b45309;font-weight:700"' : ''}>${driftTxt}</td>
             <td class="py-2 px-4">${status}</td>
             <td class="py-2 px-4">${advice}${q.note}</td>
           </tr>`;
