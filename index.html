@@ -1070,6 +1070,24 @@
           </div>
           <div class="px-4 py-2.5 text-xs text-[var(--muted-foreground)]">A5 按 11 張斬位鏈逐張計，屬上限估算；拉鏈條假設手縫。</div>
         </section>
+        <!-- Variable Table -->
+        <section class="no-print bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+          <div class="px-4 py-2.5 border-b border-[var(--border)] flex items-center justify-between">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">變量表 (Variable Table)</h2>
+            <span class="text-xs text-[var(--muted-foreground)]">每個尺寸由邊個變量嚟、公式係咩、邊件裁片引用</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead><tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-2 px-4 font-medium">變量</th><th class="py-2 px-4 font-medium">類型</th>
+                <th class="py-2 px-4 font-medium">現值</th><th class="py-2 px-4 font-medium">公式</th>
+                <th class="py-2 px-4 font-medium">來源／理由</th><th class="py-2 px-4 font-medium">引用裁片</th>
+              </tr></thead>
+              <tbody id="variable-body" class="divide-y divide-[var(--border)]"></tbody>
+            </table>
+          </div>
+          <div class="px-4 py-2.5 text-xs text-[var(--muted-foreground)]">紅色「未實測預設」係生成器寫死、未有出處嘅常數，實作驗證後應俾來源或者變成可調參數。改參數即時重算。</div>
+        </section>
       </main>
     </div>
 
@@ -3123,6 +3141,184 @@
       return { rows, thread, seamLen, stitches, cut, naive: 4 * seamLen, pitch, dia: threadDiameter(pitch) };
     }
 
+
+    // Variable table: every dimension traced to input / derived / constant,
+    // with formula, source and referencing pieces. Unsourced constants are
+    // flagged 未實測預設 (StitchSmith discipline). Display only; no geometry.
+    function variableRows() {
+      const s = state;
+      const m = s.design === 'a5binder' ? s.a5Margin : s.seamMargin;
+      const sa = m + (s.trimAllowance || 0);
+      const hem = 12;
+      const R = (name, type, value, formula, source, refs, magic) =>
+        ({ name, type, value, formula, source, refs, magic: !!magic });
+      const inp = (name, value, source, refs) => R(name, '輸入', value, '—', source, refs);
+      const der = (name, value, formula, source, refs) => R(name, '推導', value, formula, source, refs);
+      const con = (name, value, source, refs, magic = true) => R(name, '常數', value, '—', source, refs, magic);
+      const craft = [
+        inp('seamMargin', s.seamMargin, '斬線至裁切邊距離（工藝區可調）', '全部'),
+        inp('stitchPitch', s.stitchPitch, '斬距（工藝區可調）', '全部'),
+        der('sa', sa, 'seamMargin+trimAllowance', '實際縫份', '全部'),
+      ];
+      switch (s.design) {
+        case 'bifold': {
+          const halfW = s.cardWidth + 2 * s.ease + 2 * m + 2 * s.trimAllowance;
+          const innerH = Math.max(s.cardHeight + 2 * s.ease + 14, s.cardHeight + (s.slotCount - 1) * 11.5 + 18) + 2 * s.trimAllowance;
+          const foldExtra = s.foldFactor * Math.PI * s.thickness;
+          return [...craft,
+            inp('cardWidth', s.cardWidth, 'ID-1 卡寬（標準 85.6）', 'A,B,C'),
+            inp('cardHeight', s.cardHeight, 'ID-1 卡高（標準 54）', 'A,B,C'),
+            inp('ease', s.ease, '卡位鬆量', 'A,B'),
+            inp('thickness', s.thickness, '皮厚', 'A'),
+            inp('foldFactor', s.foldFactor, '對折補償係數', 'A'),
+            inp('slotCount', s.slotCount, '卡位層數', 'B,C'),
+            con('slotGap', 11.5, '卡位層距', 'B,C'),
+            der('halfW', halfW, 'cardWidth+2·ease+2·m+2·trim', '半幅寬', 'A,B,C'),
+            der('innerH', innerH, 'max(cardHeight+2·ease+14, cardHeight+(slotCount−1)·slotGap+18)+2·trim', '內裡高（+14/+18 未實測）', 'A,B'),
+            der('foldExtra', foldExtra, 'foldFactor·π·thickness', '對折補償', 'A'),
+            der('outerW', 2 * halfW + foldExtra, '2·halfW+foldExtra', '外皮裁切寬', 'A'),
+            der('slotBaseH', Math.min(innerH - 8, s.cardHeight * 0.92 + 6), 'min(innerH−8, cardHeight×0.92+6)', '卡位片高（0.92/+6/−8 未實測）', 'C')];
+        }
+        case 'sleeve': {
+          const bodyW = s.cardWidth + 2 * s.ease + 2 * m;
+          const bodyH = s.cardHeight + s.ease + m + 8;
+          return [...craft,
+            inp('cardWidth', s.cardWidth, 'ID-1 卡寬（標準）', 'A,B'),
+            inp('cardHeight', s.cardHeight, 'ID-1 卡高（標準）', 'A,B'),
+            inp('ease', s.ease, '鬆量', 'A,B'),
+            der('bodyW', bodyW, 'cardWidth+2·ease+2·m', '主身裁切寬', 'A,B'),
+            der('bodyH', bodyH, 'cardHeight+ease+m+8', '主身裁切高（+8 未實測）', 'A'),
+            der('frontH', bodyH - 8, 'bodyH−8', '前片高（−8 未實測）', 'B'),
+            der('pocketH', Math.round((bodyH - 8) * 0.72), 'round(frontH×0.72)', '外卡袋高（0.72 未實測）', 'C')];
+        }
+        case 'accordion': {
+          const panelH = s.cardHeight + s.ease + 6;
+          const bend = Math.max(2, s.thickness * Math.PI * 0.65);
+          return [...craft,
+            inp('cardWidth', s.cardWidth, 'ID-1 卡寬（標準）', 'A'),
+            inp('cardHeight', s.cardHeight, 'ID-1 卡高（標準）', 'A,B'),
+            inp('ease', s.ease, '鬆量', 'A'),
+            inp('gussetDepth', s.gussetDepth, '風琴側褶深', 'A,B'),
+            inp('flapHeight', s.flapHeight, '翻蓋高', 'A'),
+            inp('thickness', s.thickness, '皮厚', 'A'),
+            der('panelH', panelH, 'cardHeight+ease+6', '面板高（+6 未實測）', 'A,B'),
+            der('bend', bend, 'max(2, thickness·π·0.65)', '折彎補償（0.65 未實測）', 'A'),
+            der('totalH', s.flapHeight + 2 * s.gussetDepth + 2 * panelH, 'flapHeight+2·gussetDepth+2·panelH', '主身展開高', 'A'),
+            con('扣位', 13, '四合扣中心距邊', 'A')];
+        }
+        case 'watchstrap':
+          return [...craft,
+            inp('lugWidth', s.lugWidth, '錶耳寬', 'A,B'),
+            inp('buckleWidth', s.buckleWidth, '扣寬', 'A,B'),
+            inp('tailLength', s.tailLength, '長帶長', 'A'),
+            inp('buckleLength', s.buckleLength, '短帶長', 'B'),
+            inp('pinHoleCount', s.pinHoleCount, '針孔數', 'A'),
+            der('收窄量', s.lugWidth - s.buckleWidth, 'lugWidth−buckleWidth', '錶耳至扣位收窄', 'A,B'),
+            con('孔邊距／尖頭比例', '見生成器', '待逐行核實', 'A')];
+        case 'keycase':
+          return [...craft,
+            inp('keyBarWidth', s.keyBarWidth, '排扣條寬', 'A'),
+            inp('keyCaseHeight', s.keyCaseHeight, '成品高', 'A'),
+            der('中心寬', s.keyBarWidth, 'keyBarWidth', '中心幅寬，翼寬由此分配', 'A'),
+            con('扣位', 14, '對扣距邊', 'A'),
+            con('排扣位置比例', '見生成器', '待逐行核實', 'A')];
+        case 'pearpouch':
+          return [...craft,
+            inp('pearWidth', s.pearWidth, '源自用戶 A4 圖紙量度（有來源）', 'A,B,C'),
+            inp('pearFrontH', s.pearFrontH, '源自用戶 A4 圖紙量度（有來源）', 'A'),
+            inp('pearBackH', s.pearBackH, '源自用戶 A4 圖紙量度（有來源）', 'B'),
+            inp('pearStripW', s.pearStripW, '圍邊條寬，源自圖紙', 'C'),
+            der('圍邊長', 'U 形斬線長', 'front/back U chain length', '圍邊跟面板斬線同步（Walk Seam 驗證）', 'C')];
+        case 'a5binder':
+          return [
+            inp('a5Sheet', s.a5Sheet, '11 張描摹分頁（源自用戶 PDF，有來源）', 'P1–P11'),
+            inp('a5Margin', s.a5Margin, '斬位邊距', 'P1–P11'),
+            inp('a5Pitch', s.a5Pitch, '斬距', 'P1–P11'),
+            der('斬位鏈', '逐張預算', 'inset traced outline by a5Margin', '固定 1:1 描圖，唔隨尺寸參數變', 'P1–P11')];
+        case 'tote': {
+          const notch = s.toteD / 2;
+          return [...craft,
+            inp('toteW', s.toteW, '成品寬', 'A,D'), inp('toteH', s.toteH, '成品高', 'A'),
+            inp('toteD', s.toteD, '袋深（盒角）', 'A'),
+            inp('toteHandleLen', s.toteHandleLen, '手挽長', 'B'),
+            inp('toteHandleW', s.toteHandleW, '手挽寬', 'B'),
+            con('hem', hem, '袋口折邊', 'A'),
+            der('notch', notch, 'toteD/2', '盒角切口邊長', 'A'),
+            der('panelW', s.toteW + s.toteD + 2 * sa, 'toteW+toteD+2·sa', '前/後片裁切寬', 'A'),
+            der('panelH', s.toteH + notch + hem + sa, 'toteH+notch+hem+sa', '前/後片裁切高', 'A'),
+            der('pocketW', Math.min(220, Math.round(s.toteW * 0.55)), 'min(220, round(toteW×0.55))', '內袋寬（0.55/上限220 未實測）', 'D'),
+            con('pocketH', 175, '內袋高', 'D'),
+            con('tabSize', '36×80', '固定片尺寸', 'C'),
+            con('鉚釘位距端', 32, '手挽固定鉚釘位置', 'B,C')];
+        }
+        case 'bucket':
+          return [...craft,
+            inp('bucketDia', s.bucketDia, '成品直徑', 'A,B,C'),
+            inp('bucketH', s.bucketH, '成品高', 'A'),
+            inp('bucketChannelH', s.bucketChannelH, '抽繩道高', 'C'),
+            inp('bucketStrapLen', s.bucketStrapLen, '肩帶長', 'D'),
+            inp('bucketStrapW', s.bucketStrapW, '肩帶寬', 'D'),
+            der('bodyW', Math.PI * s.bucketDia + 2 * sa, 'π·bucketDia+2·sa', '筒身裁切寬', 'A'),
+            der('bodyH', s.bucketH + sa + 8, 'bucketH+sa+8', '筒身裁切高（+8 未實測）', 'A'),
+            der('baseDia', s.bucketDia + 2 * sa, 'bucketDia+2·sa', '圓底裁切直徑', 'B'),
+            der('chanH', s.bucketChannelH + 20, 'bucketChannelH+20', '抽繩道裁切高（+20 未實測）', 'C'),
+            con('氣眼數', 8, '抽繩氣眼', 'C')];
+        case 'clutch': {
+          const frontH = s.clutchH - 10;
+          return [...craft,
+            inp('clutchW', s.clutchW, '成品寬', 'A,B'),
+            inp('clutchH', s.clutchH, '成品高', 'A'),
+            inp('clutchD', s.clutchD, '袋深', 'B'),
+            inp('clutchFlapH', s.clutchFlapH, '信封蓋高', 'A'),
+            con('hem', hem, '袋口折邊', 'A'),
+            der('bodyW', s.clutchW + 2 * sa, 'clutchW+2·sa', '主身裁切寬', 'A'),
+            der('frontH', frontH, 'clutchH−10', '前片高（−10 未實測）', 'A'),
+            der('totalH', s.clutchFlapH + s.clutchH + s.clutchD + frontH + hem, 'clutchFlapH+clutchH+clutchD+frontH+hem', '主身展開高', 'A'),
+            der('gusW', s.clutchD + 2 * sa, 'clutchD+2·sa', '側圍寬', 'B'),
+            der('卡位寬', s.clutchW - 34, 'clutchW−34', '內卡位寬（−34 未實測）', 'C'),
+            con('磁扣位', '30/42', '磁扣距邊', 'A')];
+        }
+        case 'crossbody':
+          return [...craft,
+            inp('crossW', s.crossW, '成品寬', 'A,B,C,F'),
+            inp('crossH', s.crossH, '成品高', 'A,B,C'),
+            inp('crossD', s.crossD, '袋深', 'C'),
+            inp('crossFlapH', s.crossFlapH, '袋蓋高', 'B'),
+            inp('crossStrapLen', s.crossStrapLen, '肩帶長', 'D'),
+            inp('crossStrapW', s.crossStrapW, '肩帶寬', 'D'),
+            con('hem', hem, '袋口折邊', 'A,B'),
+            der('panelW', s.crossW + 2 * sa, 'crossW+2·sa', '前/後片裁切寬', 'A,B'),
+            der('panelH', s.crossH + hem + sa, 'crossH+hem+sa', '前片裁切高', 'A'),
+            der('gusLen', 2 * s.crossH + s.crossW + 2 * sa, '2·crossH+crossW+2·sa', '圍邊條長（U 形）', 'C'),
+            der('gusWid', s.crossD + 2 * sa, 'crossD+2·sa', '圍邊條寬', 'C'),
+            der('flapR', Math.min(28, s.crossFlapH * 0.35), 'min(28, crossFlapH×0.35)', '袋蓋圓角（上限28/0.35 未實測）', 'B'),
+            der('pocketW', Math.min(190, Math.round(s.crossW * 0.72)), 'min(190, round(crossW×0.72))', '內袋寬（0.72/上限190 未實測）', 'F'),
+            con('pocketH', 140, '內袋高', 'F'),
+            con('D環片', '30×80', 'D環固定片尺寸', 'E'),
+            con('磁扣位距蓋邊', 26, '磁扣位置', 'B')];
+        case 'circlebag': {
+          const sc = Math.PI * (s.circleDia - 2 * sa);
+          return [...craft,
+            inp('circleDia', s.circleDia, '成品直徑＝主片裁切直徑', 'A,B,C,D,E'),
+            inp('circleDepth', s.circleDepth, '袋深', 'C,D'),
+            inp('circleStrapLen', s.circleStrapLen, '肩帶長', 'F'),
+            inp('circleStrapW', s.circleStrapW, '肩帶寬', 'F,G'),
+            con('ZIP_FRAC', 0.42, '拉鏈段佔圓周比例', 'C,D'),
+            con('END_ALLOW', 10, '圍邊每端接縫餘量', 'C,D'),
+            der('stitchCirc', sc, 'π·(circleDia−2·sa)', '斬線圓周', 'A,B,C,D'),
+            der('gussetW', s.circleDepth + 2 * sa, 'circleDepth+2·sa', '下圍邊裁切寬', 'C'),
+            der('lowerLen', 0.58 * sc + 20, '(1−ZIP_FRAC)·stitchCirc+2·END_ALLOW', '下圍邊長', 'C'),
+            der('zipLen', 0.42 * sc + 20, 'ZIP_FRAC·stitchCirc+2·END_ALLOW', '拉鏈條長', 'D'),
+            der('zipStripW', s.circleDepth / 2 + sa + 6, 'circleDepth/2+sa+6', '拉鏈條寬（+6 未實測）', 'D'),
+            der('pocketW', Math.round(s.circleDia * 0.62), 'round(circleDia×0.62)', '內袋寬（0.62 未實測）', 'E'),
+            der('pocketH', Math.round(s.circleDia * 0.46), 'round(circleDia×0.46)', '內袋高（0.46 未實測）', 'E'),
+            con('tabL', 72, 'D環片長', 'G'),
+            con('調節孔', '5個·距端30·間距25', '肩帶調節孔', 'F')];
+        }
+        default: return craft;
+      }
+    }
+
     function computeProblems(geo) {
       const isA5 = state.design === 'a5binder';
       const margin = isA5 ? state.a5Margin : state.seamMargin;
@@ -3657,6 +3853,19 @@
           <td class="py-2 px-4 mono">${r.t.toFixed(2)} mm</td>
           <td class="py-2 px-4 mono">${r.stitches}</td>
           <td class="py-2 px-4 mono">${fmtM(r.thread)}</td>
+        </tr>`).join('');
+
+
+      // Variable table (live; unsourced constants flagged)
+      const fmtVal = (v) => typeof v === 'number' ? (Math.round(v * 100) / 100).toString() : v;
+      $('variable-body').innerHTML = variableRows().map((r) => `
+        <tr>
+          <td class="py-2 px-4 mono font-semibold">${r.name}</td>
+          <td class="py-2 px-4">${r.type}</td>
+          <td class="py-2 px-4 mono"${r.magic ? ' style="color:#b91c1c;font-weight:700"' : ''}>${fmtVal(r.value)}${r.magic ? ' 未實測預設' : ''}</td>
+          <td class="py-2 px-4 mono">${r.formula}</td>
+          <td class="py-2 px-4">${r.source}</td>
+          <td class="py-2 px-4 mono">${r.refs}</td>
         </tr>`).join('');
 
       window.__lastSVG = generateSVG(geo, true);
